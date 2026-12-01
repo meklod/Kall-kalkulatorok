@@ -936,11 +936,10 @@ async function downloadCalculator(){
  } catch {window.alert('A HTML letöltése sikertelen. Lépj be újra, majd ismételd meg a letöltést.');}
 }
 async function api(body){
- if(!session) return localApi(body);
- const response=await fetch('/api/shared'+(!body && wantArchive?'?archive=1':''),{
-  method:body?'POST':'GET',headers:{Authorization:'Bearer '+session,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'
+ const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared'+(!body && wantArchive?'?archive=1':''),{
+  method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'
  });
- if(!response.ok){const error=new Error(response.status===401?'A belépés lejárt. Lépj be újra.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;}
+ if(!response.ok){const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;}
  return response.json();
 }
 function slot(name){
