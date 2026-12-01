@@ -935,13 +935,15 @@ async function downloadCalculator(){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  } catch {window.alert('A HTML letöltése sikertelen. Lépj be újra, majd ismételd meg a letöltést.');}
 }
-let kallToken=sessionStorage.getItem('kall-auth-v1')||'';
+let kallToken='';
+try{sessionStorage.removeItem('kall-auth-v1');}catch{}
+function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:999999;background:#111827;display:grid;place-items:center;padding:20px;color:white;font:16px system-ui';
  panel.innerHTML='<form style="width:100%;max-width:360px;background:#202938;padding:28px;border-radius:18px;box-sizing:border-box"><h1 style="font-size:24px;font-weight:700;margin:0 0 20px">Kall üzemi kalkulátorok</h1><label for="kall-password">Jelszó</label><input id="kall-password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:12px;margin:8px 0 16px;border-radius:8px;background:white;color:#111827;box-sizing:border-box"><button type="submit" style="width:100%;padding:12px;border-radius:8px;background:#b91c1c;color:white;font-weight:700">Belépés</button><p role="alert" style="margin-top:12px;color:#fecaca"></p></form>';
  document.body.append(panel);const form=panel.querySelector('form'),input=panel.querySelector('input'),button=panel.querySelector('button'),msg=panel.querySelector('p');
- form.onsubmit=async e=>{e.preventDefault();button.disabled=true;msg.textContent='';try{const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password:input.value}),cache:'no-store'});if(!response.ok){msg.textContent=response.status===401?'Hibás jelszó.':'A belépés nem elérhető.';return;}const data=await response.json();if(!data.token)throw Error();kallToken=data.token;sessionStorage.setItem('kall-auth-v1',kallToken);input.value='';panel.remove();resolve();}catch{msg.textContent='Kapcsolati hiba.';}finally{button.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();button.disabled=true;msg.textContent='';try{const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password:input.value}),cache:'no-store'});if(!response.ok){msg.textContent=response.status===401?'Hibás jelszó.':'A belépés nem elérhető.';return;}const data=await response.json();if(!data.token)throw Error();kallToken=data.token;input.value='';panel.remove();resolve();}catch{msg.textContent='Kapcsolati hiba.';}finally{button.disabled=false;}};
  });
 }
 async function api(body){
@@ -1580,7 +1582,7 @@ function App() {
                                 : 'border-[#D62D36] text-[#0F172A]'
                             : isDark
                                 ? 'border-transparent text-[#a0a1af] hover:text-[#f0f0f4]'
-                                : 'border-transparent text-[#475569] hover:text-[#0F172A]'}` }, "Kalibr\u00E1ci\u00F3")))),
+                                : 'border-transparent text-[#475569] hover:text-[#0F172A]'}` }, "Kalibr\u00E1ci\u00F3"), react_1.default.createElement("button", {type:"button",onClick:kallLogout,className:"shrink-0 cursor-pointer rounded-md border border-[#D62D36] px-2 py-1 text-xs font-semibold whitespace-nowrap text-[#D62D36] sm:text-[13px]"}, "Kijelentkez\u00E9s")))),
         react_1.default.createElement("main", { id: "top", className: activeTopic === 'kamiontoltes' ? 'pb-16' : 'mx-auto max-w-[1280px] px-5 pt-7 pb-20 sm:px-8 sm:pt-10' },
             react_1.default.createElement("div", { className: activeTopic === 'kamiontoltes' ? 'mx-auto max-w-[1920px] px-4 pt-4 md:hidden' : 'md:hidden' },
                 react_1.default.createElement("nav", { "aria-label": "Mobil kalkul\u00E1tor v\u00E1laszt\u00F3", className: `mb-4 flex items-center gap-5 overflow-x-auto border-b pb-3 text-[13px] font-semibold ${isDark ? 'border-[#ffffff12]' : 'border-[#E2E8F0]'}` }, TOPICS.map((topic) => {
