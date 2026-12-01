@@ -1397,8 +1397,8 @@ function WaterMeasurements({globalResetKey,visible}) {
             part.cells.forEach((value,i)=>{row[offset+i]=value;});
         }
         if(!block) row[colNumber(protectedColumn)-colNumber(start)]=day
-            ? '=INDIRECT("DP"&ROW())/INDIRECT("DQ"&ROW())'
-            : '=INDIRECT("EB"&ROW())/INDIRECT("EC"&ROW())';
+            ? `=DP${excelRow}/DQ${excelRow}`
+            : `=EB${excelRow}/EC${excelRow}`;
         const text=row.join('\t');
         try {
             if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
