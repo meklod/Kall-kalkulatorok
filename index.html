@@ -3339,7 +3339,8 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                             next[i] = e.target.value;
                                             setActualLoadedWeights(next);
                                         }, className: `w-full min-w-0 bg-transparent text-right font-bold tabular-nums focus:outline-none ${compact ? 'h-[36px] text-[14px]' : 'h-[36px] text-[15px]'}` }),
-                                    react_1.default.createElement("span", { className: `text-[10px] font-medium ${mutedText}` }, "kg")),
+                                    react_1.default.createElement("span", { className: `text-[10px] font-medium ${mutedText}` }, "kg"),
+                                    react_1.default.createElement("button", { type: "button", className: "shrink-0 rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white", id: `t${truckNum}-start-loading-${i}` }, "Töltés indítása")),
                                 actualVal !== null &&
                                     !Number.isNaN(actualVal) &&
                                     evaluation.ok &&
