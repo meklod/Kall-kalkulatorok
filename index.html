@@ -2982,7 +2982,13 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
     const [sourceTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
     // Estimated loading duration only; independent of equipment and weight entry.
-    const [loadingTimers, setLoadingTimers] = (0, react_1.useState)({});
+    const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
+    const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
+        try { const saved = JSON.parse(localStorage.getItem(loadingTimerKey) || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
+    });
+    (0, react_1.useEffect)(() => {
+        try { localStorage.setItem(loadingTimerKey, JSON.stringify(loadingTimers)); } catch {}
+    }, [loadingTimers, loadingTimerKey]);
     const [loadingNow, setLoadingNow] = (0, react_1.useState)(Date.now);
     (0, react_1.useEffect)(() => {
         const timer = setInterval(() => setLoadingNow(Date.now()), 500);
