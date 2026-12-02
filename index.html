@@ -2981,6 +2981,25 @@ const truckCalculations_1 = require("../utils/truckCalculations");
 function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord, }) {
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
     const [sourceTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
+    // Estimated loading duration only; independent of equipment and weight entry.
+    const [loadingTimers, setLoadingTimers] = (0, react_1.useState)({});
+    const [loadingNow, setLoadingNow] = (0, react_1.useState)(Date.now);
+    (0, react_1.useEffect)(() => {
+        const timer = setInterval(() => setLoadingNow(Date.now()), 500);
+        return () => clearInterval(timer);
+    }, []);
+    const formatLoadingTime = (ms) => {
+        const sec = Math.max(0, Math.ceil(ms / 1000));
+        return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+    };
+    const startLoadingTimer = (i) => {
+        const tank = sourceTank.trim();
+        const duration = new Map([["101", 27], ["102", 28], ["609", 26], ["603", 32]]).get(tank);
+        if (!duration) { window.alert("Ehhez a forrástartályhoz nincs beállított töltési idő (101, 102, 609, 603)."); return; }
+        const now = Date.now();
+        setLoadingNow(now);
+        setLoadingTimers(prev => prev[i] && prev[i].end > now ? prev : ({...prev, [i]: {end: now + duration * 60000, tank}}));
+    };
     const [compCount, setCompCount] = field('truck'+truckNum,'compCount',1);
     const [maxWeightStr, setMaxWeightStr] = field('truck'+truckNum,'maxWeightStr','');
     const [deductFrom, setDeductFrom] = field('truck'+truckNum,'deductFrom','all');
@@ -2989,6 +3008,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const [grade, setGrade] = field('truck'+truckNum,'grade',0);
     const [savedNotice, setSavedNotice] = (0, react_1.useState)('idle');
     const handleReset = () => {
+        setLoadingTimers({});
         setSavedNotice('idle');
         setTripNumber('');
         setSourceTank('');
@@ -3331,7 +3351,9 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                     ? 'w-full min-[1550px]:w-[220px] min-[1550px]:text-right'
                                     : 'w-full min-[420px]:w-[270px] min-[420px]:text-right'}` },
                                 react_1.default.createElement("div", { className: "flex items-end gap-2" },
-                                    react_1.default.createElement("button", { type: "button", className: "shrink-0 rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white", id: `t${truckNum}-start-loading-${i}` }, "Töltés indítása"),
+                                    react_1.default.createElement("div", { className: "shrink-0 flex flex-col gap-1" },
+                                        react_1.default.createElement("button", { type: "button", className: "rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white disabled:opacity-60", id: `t${truckNum}-start-loading-${i}`, disabled: !!loadingTimers[i] && loadingTimers[i].end > loadingNow, onClick: () => startLoadingTimer(i) }, "Töltés indítása"),
+                                        loadingTimers[i] && react_1.default.createElement("span", { role: "status", className: "text-[12px] font-bold tabular-nums text-center" }, loadingTimers[i].end > loadingNow ? formatLoadingTime(loadingTimers[i].end - loadingNow) : "00:00 · Lejárt")),
                                     react_1.default.createElement("div", { className: "min-w-0 flex-1" },
                                 react_1.default.createElement("label", { htmlFor: `t${truckNum}-actual-${i}`, className: `kall-required-label mb-1 block font-semibold ${compact ? 'text-[12px]' : 'text-[12px]'} ${mutedText}` }, "T\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAly"),
                                 react_1.default.createElement("div", { className: `flex items-center gap-1 rounded-lg border px-2 transition-colors focus-within:border-[#5865d8] ${isDark
