@@ -1392,6 +1392,20 @@ function WaterMeasurements({globalResetKey,visible}) {
             setMessage('A közös mentés betöltése sikertelen. Próbáld újra.');
         } finally {setBusy(false);}
     }
+    function selectDate(nextDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || nextDate===date) return;
+        dismissPhoto();
+        setOpenedDate(nextDate);
+        setHardnessEdit(null);
+        setMessage('');
+    }
+    function selectShift(nextShift) {
+        if (nextShift===shift) return;
+        dismissPhoto();
+        setShift(nextShift);
+        setHardnessEdit(null);
+        setMessage('');
+    }
     function openToday(nextShift) {
         dismissPhoto();
         setOpenedDate('');
@@ -1556,12 +1570,15 @@ function WaterMeasurements({globalResetKey,visible}) {
     const ro = [ph,conductivity,hardness,'Retentátum vezetőképessége','Csatornára menő','Permeátum','Hőmérséklet'];
     return h('section', {className:'water-sheet', 'aria-label':'Vízüzem', onKeyDown:event => moveFieldFocus(event, ".water-fields input")},
         h('h1',null,'Vízüzem'),
+        h('div',{className:'water-date-picker'},
+            h('label',{htmlFor:'water-selected-date'},'Mérés dátuma'),
+            h('input',{id:'water-selected-date',type:'date',lang:'hu',value:date,disabled:!!busy,required:true,onChange:e=>selectDate(e.target.value)})),
         h('div',{className:'water-controls',style:{marginBottom:'0.5rem'}},h('button',{type:'button','aria-pressed':textKeyboard,onClick:()=>setTextKeyboard(v=>!v)},textKeyboard?'123 – Számbillentyűzet':'ABC – Betűbillentyűzet'),h('span',{className:'water-note'},textKeyboard?'Betűbevitel (X, Reg)':'Számbevitel, tizedesvesszővel')),
         copied && h('div',{className:'water-copy-toast',role:'status'},'Másolás kész'),
         waterPhoto?.error && h('p',{role:'alert'},'A mérőlap linkje hiányos vagy hibás. Nyisd meg a teljes linket.'),
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
         h('div',{className:'water-controls water-pickers'},h('div',{role:'group','aria-label':'Műszak'},
-            ...[['day','Nappal'],['night','Éjszaka']].map(([id,name])=>h('button',{key:id,type:'button','aria-pressed':shift===id,disabled:busy,onClick:()=>openToday(id)},name))),
+            ...[['day','Nappal'],['night','Éjszaka']].map(([id,name])=>h('button',{key:id,type:'button','aria-pressed':shift===id,disabled:busy,onClick:()=>selectShift(id)},name))),
             h('label',null,'Mentett mérőlapok',h('select',{value:openedDate && savedSheets.includes(sheet)?sheet:'',disabled:busy,onFocus:refreshList,onChange:e=>loadSharedSheet(e.target.value)},
                 h('option',{value:''},busy==='load'?'Betöltés…':listError?'Lista frissítése szükséges':savedSheets.length?'Válassz dátumot és műszakot':'Nincs mentett mérőlap'),
                 savedSheets.map(id=>h('option',{key:id,value:id},id.split('/')[0]+' · '+(id.endsWith('/day')?'Nappal':'Éjszaka')))))),
@@ -1610,7 +1627,11 @@ function WaterMeasurements({globalResetKey,visible}) {
         group('Feltöltés',['SAV','LÚG']),
         h('details',null,h('summary',null,'Kitöltött blokkok másolása meglévő adatok vagy képletek mellé'),
             h('p',null,'Kattints a blokkra, majd illeszd a jelzett kezdőoszlopba.'),
-            h('div',{className:'water-controls'},filledBlocks().map(block=>h('button',{type:'button',key:block.start,onClick:()=>copyExcel(block.start,block)},block.start===block.end?block.start:block.start+'–'+block.end)))));
+            h('div',{className:'water-controls'},filledBlocks().map(block=>h('button',{type:'button',key:block.start,onClick:()=>copyExcel(block.start,block)},block.start===block.end?block.start:block.start+'–'+block.end)))),
+        h('div',{className:'water-bottom-save'},
+            h('p',{className:'water-note'},date+' · '+(day?'Nappal':'Éjszaka')),
+            h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
+            message && h('p',{className:'water-note'},message)));
 }
 function App() {
     const [activeTopic, setActiveTopic] = (0, react_1.useState)(waterPhoto?'vizuzem':'kamiontoltes');
@@ -5594,6 +5615,13 @@ html:not(.kall-theme-dark) body {
 .water-controls button:disabled{opacity:.55;cursor:default}
 .water-sheet :is(input,select,button):focus-visible{outline:2px solid #6878db;outline-offset:2px}
 .water-fields input{scroll-margin-block:6rem}
+.water-date-picker{display:grid;gap:.45rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem 1rem;margin:.5rem 0 1rem}
+.water-date-picker input[type=date]{display:block;box-sizing:border-box;min-height:48px;min-width:0;width:100%;font-size:17px;font-weight:650;border-radius:12px;color-scheme:light}
+.kall-theme-dark .water-date-picker input[type=date]{color-scheme:dark}
+.water-date-picker input::-webkit-date-and-time-value{text-align:left}
+.water-bottom-save{margin:1.2rem 0 2rem;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;text-align:center}
+.water-bottom-save button{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:#15803d;color:white;font-size:1.1rem;font-weight:750;cursor:pointer;touch-action:manipulation}
+.water-bottom-save button:disabled{opacity:.5;cursor:default}
 .water-field{display:grid;align-content:end;gap:.35rem;min-width:0}
 .water-input-row{display:flex;align-items:stretch;gap:4px;min-width:0}
 .water-input-row input{flex:1 1 0;width:0;min-width:0}
