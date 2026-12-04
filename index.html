@@ -3227,9 +3227,9 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
-            react_1.default.createElement("div", { className: `mb-4 grid grid-cols-1 gap-2.5 min-[851px]:gap-[7px] ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
+            react_1.default.createElement("div", { className: `mb-4 flex gap-2.5 overflow-x-auto pb-2 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
                 const compact = compCount >= 3;
-                return react_1.default.createElement("section", { key: i, className: `min-w-0 rounded-[15px] border p-3 ${panelClass}` },
+                return react_1.default.createElement("section", { key: i, className: `min-w-0 shrink-0 rounded-[15px] border p-3 max-[850px]:w-[min(76vw,290px)] min-[851px]:w-full ${compCount === 1 ? 'max-[850px]:w-full' : ''} ${panelClass}` },
                     react_1.default.createElement("h3", { className: "mb-2.5 text-[15px] font-bold" }, `${i+1}. rekesz`),
                     react_1.default.createElement("label", { htmlFor: `t${truckNum}-l-${i}`, className: `kall-required-label mb-1 block font-semibold ${compact ? 'text-[13px]' : 'text-[13px]'}` }, "Rekesz \u0171rtartalma"),
                     react_1.default.createElement("div", { className: `flex items-center gap-1 rounded-[9px] border border-transparent px-2 focus-within:border-[#5865d8] ${inputBg}` },
