@@ -979,7 +979,9 @@ async function localApi(body){
        if((s?.rev??0)!==body.rev) throw Object.assign(new Error('Másik ablakban módosították.'),{status:409});
        const next={rev:body.rev+1,fields:body.fields??{},deleted:body.op==='waterDelete'};
        if(body.entry) Object.assign(next,{entry:body.entry,due:now+10000,id:s?.id??crypto.randomUUID()});
-       slots[body.name]=next;result={rev:next.rev};changed=true;break;
+       slots[body.name]=next;result={rev:next.rev};
+       if(body.op==='slot'&&body.waterDefaults){const prior=slots['water-defaults'];const defaults={rev:(prior?.rev??0)+1,fields:{...prior?.fields,...body.waterDefaults}};slots['water-defaults']=defaults;result.waterDefaults=defaults;}
+       changed=true;break;
       }
       case 'save':{const r=localRecord(body.entry,body.id,now);loads[r.archiveKey]??={r,active:true};changed=true;break;}
       case 'delete':
@@ -1327,19 +1329,40 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const duplexKeys = ['Ioncserélő · F171/Regenerálás (m³)','Ioncserélő · F172/Regenerálás (m³)'];
     const triplexKeys = ['Ioncserélő · F201/Regenerálás (m³)','Ioncserélő · F202/Regenerálás (m³)','Ioncserélő · F203/Regenerálás (m³)'];
     const settings = drafts[sheet] || {};
+    const commonDefaults = react_1.useSyncExternalStore(subscribe,()=>slot('water-defaults').fields);
+    const defaultEdits = react_1.useRef({});
+    function markDefault(key) {
+        defaultEdits.current[sheet]={...defaultEdits.current[sheet],[key]:true};
+    }
+    function storedWaterFields(result, isDay) {
+        const fields=waterFields(result.fields,isDay);
+        if (!result.rev || result.deleted) return fields;
+        // Older saved sheets retain their original fallback values.
+        function historical(key,keys,fallback) {
+            if (fields[key]!==undefined) return;
+            const first=fields[keys[0]];
+            fields[key]=first!==undefined && exportAmount.test(String(first)) && keys.every(k=>String(fields[k]??'')===String(first)) ? String(first) : fallback;
+        }
+        fields.backwash=String(fields.backwash??'500');
+        historical('duplexRegeneration',duplexKeys,'');
+        historical('triplexRegeneration',triplexKeys,'150');
+        return fields;
+    }
     const exportAmount = /^\d+(?:[.,]\d+)?$/;
     function sharedValue(key, keys, fallback) {
         if (settings[key] !== undefined) return String(settings[key] ?? '');
         const first = settings[keys[0]];
         return first !== undefined && exportAmount.test(String(first)) && keys.every(k=>String(settings[k] ?? '')===String(first)) ? String(first) : fallback;
     }
-    const backwash = String(settings.backwash ?? '500');
-    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,'');
-    const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,'150');
+    const backwash = String(settings.backwash ?? commonDefaults.backwash ?? '500');
+    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,String(commonDefaults.duplexRegeneration??''));
+    const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,String(commonDefaults.triplexRegeneration??'150'));
     function setBackwash(value) {
+        markDefault('backwash');
         setDrafts(old=>({...old,[sheet]:{...old[sheet],backwash:value}}));
     }
     function setCommonRegeneration(key,keys,value) {
+        markDefault(key);
         setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}}));
     }
     function setDuplexRegeneration(value) {setCommonRegeneration('duplexRegeneration',duplexKeys,value);}
@@ -1387,6 +1410,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         if (!globalResetKey) return;
         resetGeneration.current++;
         setDrafts({});
+        defaultEdits.current={};
         setHardnessEdit(null);
         dismissPhoto();
         setMessage('A vízüzemi űrlapok alaphelyzetben.');
@@ -1401,7 +1425,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 setRevisions(old=>({...old,[sheet]:result.rev}));
                 return;
             }
-            let fields=waterFields(result.fields,day);
+            let fields=storedWaterFields(result,day);
             if(importing){
                 fields.pressureRO=waterPhoto.ro;
                 const keys={...columnKeys,sav:'Feltöltés/SAV',lug:'Feltöltés/LÚG'};
@@ -1430,14 +1454,28 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         }
         setBusy(true);
         try {
-            const result=await api({op:'slot',name:'water:'+sheet,rev:revisions[sheet],fields:{...values,backwash:backwashValue,duplexRegeneration:duplexRegenerationValue,triplexRegeneration:triplexRegenerationValue}});
+            const fields={...values,backwash:backwashValue,duplexRegeneration:duplexRegenerationValue,triplexRegeneration:triplexRegenerationValue};
+            const patch=Object.fromEntries(Object.keys(defaultEdits.current[sheet]||{}).map(key=>[key,fields[key]]));
+            const changingDefaults=Object.keys(patch).length>0;
+            const result=await api({op:'slot',name:'water:'+sheet,rev:revisions[sheet],fields,...(changingDefaults?{waterDefaults:patch}:{})});
             setRevisions(old=>({...old,[sheet]:result.rev}));
+            setDrafts(old=>({...old,[sheet]:fields}));
+            if(result.waterDefaults){
+                const s=slot('water-defaults');
+                if(result.waterDefaults.rev>=s.rev){Object.assign(s,result.waterDefaults);emit();}
+            }
+            if(changingDefaults && !result.waterDefaults){
+                setMessage('A mérőlap mentve, de az alapértékek mentése nem igazolt. Próbáld újra.');
+                refreshList();
+                return;
+            }
+            delete defaultEdits.current[sheet];
             if(importing){
                 setPhotoSaved(true);
                 if(location.hash.startsWith('#vizuzem=')) history.replaceState(null,'',location.pathname+location.search);
             }
             refreshList();
-            setMessage('Mérőlap elmentve.');
+            setMessage(changingDefaults?'Mérőlap és közös alapértékek elmentve.':'Mérőlap elmentve.');
         } catch(e) {
             setMessage(e.status===409?'Közben másik gépen mentettek. Másold ki a saját értékeidet, majd frissítsd az oldalt.':'A mentés sikertelen. Próbáld újra.');
         } finally {setBusy(false);}
@@ -1456,7 +1494,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 return;
             }
             dismissPhoto();
-            setDrafts(old=>({...old,[target]:waterFields(result.fields,targetShift==='day')}));
+            delete defaultEdits.current[target];
+            setDrafts(old=>({...old,[target]:storedWaterFields(result,targetShift==='day')}));
             setRevisions(old=>({...old,[target]:result.rev}));
             setOpenedDate(targetDate);
             setShift(targetShift);
@@ -1494,6 +1533,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         setBusy('delete');
         try {
             const result=await api({op:'waterDelete',name:'water:'+sheet,rev:revisions[sheet]});
+            delete defaultEdits.current[sheet];
             setDrafts(old=>({...old,[sheet]:{}}));
             setRevisions(old=>({...old,[sheet]:result.rev}));
             setSavedSheets(old=>old.filter(id=>id!==sheet));
@@ -1512,6 +1552,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         }
     }
     function clearForm() {
+        delete defaultEdits.current[sheet];
         setDrafts(old=>({...old,[sheet]:{}}));
         setHardnessEdit(null);
         dismissPhoto();
@@ -1684,6 +1725,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 onChange:e=>{setTriplexRegeneration(e.target.value);setMessage('');}
             })),
             h('button',{type:'button',disabled:!ready||busy,className:'water-copy',onClick:()=>copyExcel('F')},'Másolás Excelbe')),
+        h('p',{className:'water-note'},'A fenti három közös érték módosítását a Mentés gomb új alapértékként is eltárolja. A korábbi mérőlapok változatlanok maradnak.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
         h('p',{role:'status'},message),
         h('h2',null, day?'950 mérések nappal':'950 mérések éjszaka'),
