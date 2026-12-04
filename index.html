@@ -86,6 +86,8 @@
         restore(root,state.root.filter(([key])=>key!=='scrollBehavior'));
         window.scrollTo(state.x,state.y);
         root.style.scrollBehavior=state.root.find(([key])=>key==='scrollBehavior')[1];
+        window.KallSyncKeyboard?.();
+        requestAnimationFrame(()=>window.KallSyncKeyboard?.());
     }
     function lock(){
         if(saved)return;
@@ -1429,6 +1431,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
     const [sdiEdit,setSdiEdit] = react_1.useState(null);
     const sdiDialog=react_1.useRef(null);
+    const [infoOpen,setInfoOpen]=react_1.useState(false);
+    const infoDialog=react_1.useRef(null);
+    react_1.useEffect(()=>{
+        if(!infoOpen||!visible)return;
+        const dialog=infoDialog.current;
+        window.KallModal.open(dialog);
+        return ()=>{if(dialog.open)dialog.close();};
+    },[infoOpen,visible]);
+    react_1.useEffect(()=>{if(!visible||globalResetKey)setInfoOpen(false);},[visible,globalResetKey]);
     const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
     const [today,setToday] = react_1.useState(waterToday);
     const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || '');
@@ -1775,12 +1786,17 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     function openSdi() {
         setSdiEdit({sheet,first:'',second:''});
     }
+    function closeSdi(){
+        if(sdiDialog.current?.contains(document.activeElement))document.activeElement.blur();
+        setSdiEdit(null);
+        window.KallSyncKeyboard?.();
+    }
     const sdiResult=sdiEdit?waterSdiIndex(sdiEdit.first,sdiEdit.second):null;
     function applySdi(value) {
         if(!sdiOpen || !ready || busy || value===null) return;
         setDrafts(old=>({...old,[sheet]:{...old[sheet],[sdiKey]:value}}));
         setMessage('');
-        setSdiEdit(null);
+        closeSdi();
     }
     function input(section, label) {
         const key = section + '/' + label;
@@ -1835,7 +1851,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             h('p',{id:'water-copy-text'},copyNotice),
             h('button',{type:'button',autoFocus:true,onClick:()=>setCopyNotice('')},'OK')),
         sdiOpen && h('dialog',{ref:sdiDialog,className:'water-sdi-dialog','aria-labelledby':'water-sdi-title',
-            onCancel:e=>{e.preventDefault();setSdiEdit(null);}},
+            onCancel:e=>{e.preventDefault();closeSdi();}},
             h('form',{onSubmit:e=>{e.preventDefault();applySdi(sdiResult);}},
                 h('div',{className:'water-sdi-header'},
                     h('h2',{id:'water-sdi-title'},'SDI index'),
@@ -1853,7 +1869,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 h('div',{className:'water-sdi-actions'},
                     h('button',{type:'submit',className:'water-sdi-apply',disabled:sdiResult===null||!ready||!!busy},'Beírás'),
                     h('button',{type:'button',disabled:!ready||!!busy,onClick:()=>applySdi('X'),'aria-label':'X – Nem mérték'},'X'),
-                    h('button',{type:'button',onClick:()=>setSdiEdit(null)},'Mégse')))),
+                    h('button',{type:'button',onClick:closeSdi},'Mégse')))),
         waterPhoto?.error && h('p',{role:'alert'},'A mérőlap linkje hiányos vagy hibás. Nyisd meg a teljes linket.'),
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
         h('div',{className:'water-controls water-pickers'},h('div',{role:'group','aria-label':'Műszak'},
@@ -1896,12 +1912,17 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 type:'text',inputMode:'decimal',value:triplexRegeneration,disabled:!ready||busy,
                 onChange:e=>{setTriplexRegeneration(e.target.value);setMessage('');}
             })),
-            h('button',{type:'button',disabled:!ready||busy,className:'water-copy',onClick:()=>copyExcel('F')},'Másolás Excelbe')),
+            h('button',{type:'button',disabled:!ready||busy,className:'water-copy',onClick:()=>copyExcel('F')},'Másolás Excelbe'),
+            h('button',{type:'button',className:'water-info-open','aria-haspopup':'dialog',onClick:()=>setInfoOpen(true)},'ⓘ Info')),
+        infoOpen && visible && h('dialog',{ref:infoDialog,className:'water-info-dialog','aria-labelledby':'water-info-title',onCancel:e=>{e.preventDefault();setInfoOpen(false);}},
+            h('h2',{id:'water-info-title'},'Vízüzem – Információ'),
+            h('div',{className:'water-info-content'},
         h('p',{className:'water-note'},'A Mentés a szűrők és a triplex módosított értékét új alapértékként is eltárolja. A duplex csak az adott mérőlapra érvényes.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
+        day && h('p',{className:'water-note'},'A keménységmezőkbe az EDTA-fogyást írd be ml-ben. A mező a német keménységet (°dH) mutatja, és ez kerül az Excelbe.')),
+            h('button',{type:'button',autoFocus:true,onClick:()=>setInfoOpen(false)},'Bezárás')),
         h('p',{role:'status'},message),
         h('h2',null, day?'950 mérések nappal':'950 mérések éjszaka'),
-        day && h('p',{className:'water-note'},'A keménységmezőkbe az EDTA-fogyást írd be ml-ben. A mező a német keménységet (°dH) mutatja, és ez kerül az Excelbe.'),
         group('Nyersvizes fogadóakna',[ph,conductivity,...(day?['Keménység']:[]),'Zavarosság a nyersvízmedence előtt','Zavarosság a nyersvízmedence után (95P901A–95P902B)'],day?'F G H I J':'F G I J'),
         group('Dekant medence',['Északi pH','Déli pH'],'Q R'),
         day && group('Abszorberek – 160 mechanika',['Ammónium (95P903A)'],'AP'),
@@ -5589,19 +5610,22 @@ body.kall-keyboard-active {padding-bottom:env(safe-area-inset-bottom)!important;
  // A virtuális iOS billentyűzet mellett az alsó navigáció ne jelenjen meg.
  // A focusin/focusout figyelés akkor is működik, ha a visualViewport nem támogatott.
  (function(){
-  var editable='input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,[contenteditable="true"]';
+  var editable='input:not([readonly]):not([disabled]):not([inputmode="none"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="date"]):not([type="time"]),textarea:not([readonly]):not([disabled]),[contenteditable="true"]';
   var defer=0;
   function isEditable(el){return !!(el&&el.matches&&el.matches(editable));}
   function sync(){
-   var active=isEditable(document.activeElement);
+   var vp=window.visualViewport;
+   var active=isEditable(document.activeElement) && (!vp || window.innerHeight-vp.height>100);
    document.documentElement.classList.toggle('kall-keyboard-active',active);
    document.body.classList.toggle('kall-keyboard-active',active);
   }
-  document.addEventListener('focusin',function(event){if(isEditable(event.target)){clearTimeout(defer);sync();}},true);
+  window.KallSyncKeyboard=sync;
+  document.addEventListener('focusin',function(){clearTimeout(defer);sync();},true);
   document.addEventListener('focusout',function(){clearTimeout(defer);defer=setTimeout(sync,160);},true);
   window.addEventListener('pageshow',sync);
   // A képernyőn maradó fókusz esetén a billentyűzet-magasságváltozást is követjük.
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',function(){if(isEditable(document.activeElement))sync();});}
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',sync);window.visualViewport.addEventListener('scroll',sync);}
+  window.addEventListener('resize',sync);
  })();
 })();
 </script>
@@ -6045,6 +6069,12 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .water-sheet .water-sdi-dialog button:disabled{opacity:.5;cursor:default}
 .water-sdi-actions{display:grid;grid-template-columns:1.3fr .7fr 1fr;gap:.4rem}
 .water-sheet input[aria-haspopup=dialog]{cursor:pointer}
+.water-controls .water-info-open{min-height:42px;font-weight:700;white-space:nowrap}
+.water-sheet .water-info-dialog{position:fixed;inset:auto;left:var(--kall-modal-x,50%);top:var(--kall-modal-y,50%);transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(28rem,var(--kall-modal-width,calc(100vw - 24px)));max-width:none;max-height:var(--kall-modal-height,calc(100dvh - 16px));overflow:auto;padding:1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);box-shadow:0 12px 48px #0005}
+.water-info-dialog::backdrop{background:#0008}
+.water-sheet .water-info-dialog h2{margin:0 0 .75rem;font-size:1.15rem;font-weight:750}
+.water-sheet .water-info-content p{margin:0 0 .85rem;font-size:.9rem;line-height:1.45}
+.water-sheet .water-info-dialog button{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-weight:700;cursor:pointer}
 .water-sheet .water-copy-dialog h2{margin:0;padding:20px 20px 0;font-size:1.1rem;font-weight:650}
 .water-sheet .water-copy-dialog p{margin:0;padding:8px 20px 18px;color:#b91c1c;line-height:1.45}
 .kall-theme-dark .water-copy-dialog p{color:#fca5a5}
