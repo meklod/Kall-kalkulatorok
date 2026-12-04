@@ -1711,7 +1711,7 @@ function RecipeText({ label }) {
                 ? react_1.default.createElement("span", { key: index, className: "font-bold text-[#dc2626]" }, part)
                 : react_1.default.createElement(react_1.default.Fragment, { key: index }, part)));
 }
-function RecipePicker({ value, onChange, inputBg, isDark }) {
+function RecipePicker({ value, onChange, inputBg, isDark, idPrefix }) {
     const [open, setOpen] = (0, react_1.useState)(false);
     const selectedIndex = Math.max(0, RECIPE_ORDER.indexOf(value));
     const choose = (id) => { onChange(id); setOpen(false); };
@@ -1727,7 +1727,7 @@ function RecipePicker({ value, onChange, inputBg, isDark }) {
     return react_1.default.createElement("div", { className: "relative mt-1.5", onBlur: (e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
     } },
-        react_1.default.createElement("button", { id: `${idPrefix}-product`, type: "button", "aria-haspopup": "listbox", "aria-expanded": open, "aria-controls": "d-product-options", onKeyDown: onKey,
+        react_1.default.createElement("button", { id: `${idPrefix}-product`, type: "button", "aria-haspopup": "listbox", "aria-expanded": open, "aria-controls": `${idPrefix}-product-options`, onKeyDown: onKey,
             onClick: () => setOpen(!open), className: `flex min-h-[45px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
             react_1.default.createElement("span", { className: "min-w-0" }, react_1.default.createElement(RecipeText, { label: truckTables_1.DENAT_RECIPES[value].optionLabel })),
             react_1.default.createElement("span", { className: "shrink-0", "aria-hidden": true }, open ? "⌃" : "⌄")),
@@ -2012,7 +2012,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Term\u00E9k / recept\u00FAra",
-                    react_1.default.createElement(RecipePicker, { value: recipeId, onChange: setRecipeId, inputBg, isDark })),
+                    react_1.default.createElement(RecipePicker, { idPrefix, value: recipeId, onChange: setRecipeId, inputBg, isDark })),
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Rekeszek sz\u00E1ma",
                     react_1.default.createElement("select", { id: `${idPrefix}-count`, value: count, onChange: (e) => setCount(Number(e.target.value)), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
