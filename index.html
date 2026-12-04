@@ -1287,20 +1287,35 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const [photoSaved,setPhotoSaved] = react_1.useState(false);
     const ready = revisions[sheet] !== undefined;
     const [copied,setCopied] = react_1.useState(false);
-    const [backwash,setBackwash] = react_1.useState('500');
     const duplexKeys = ['Ioncserélő · F171/Regenerálás (m³)','Ioncserélő · F172/Regenerálás (m³)'];
-    const duplexFields = drafts[sheet] || {};
-    const commonDuplex = duplexFields[duplexKeys[0]];
-    const duplexRegeneration = String(duplexFields.duplexRegeneration ?? (
-        commonDuplex !== undefined && commonDuplex === duplexFields[duplexKeys[1]] && /^\d+(?:[.,]\d+)?$/.test(String(commonDuplex)) ? commonDuplex : '150'
-    ));
-    function setDuplexRegeneration(value) {
-        setDrafts(old=>({...old,[sheet]:{...old[sheet],duplexRegeneration:value,[duplexKeys[0]]:value,[duplexKeys[1]]:value}}));
+    const triplexKeys = ['Ioncserélő · F201/Regenerálás (m³)','Ioncserélő · F202/Regenerálás (m³)','Ioncserélő · F203/Regenerálás (m³)'];
+    const settings = drafts[sheet] || {};
+    const exportAmount = /^\d+(?:[.,]\d+)?$/;
+    function sharedValue(key, keys, fallback) {
+        if (settings[key] !== undefined) return String(settings[key] ?? '');
+        const first = settings[keys[0]];
+        return first !== undefined && exportAmount.test(String(first)) && keys.every(k=>String(settings[k] ?? '')===String(first)) ? String(first) : fallback;
     }
-    const [triplexRegeneration,setTriplexRegeneration] = react_1.useState('150');
+    const backwash = String(settings.backwash ?? '500');
+    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,'');
+    const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,'150');
+    function setBackwash(value) {
+        setDrafts(old=>({...old,[sheet]:{...old[sheet],backwash:value}}));
+    }
+    function setCommonRegeneration(key,keys,value) {
+        setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}}));
+    }
+    function setDuplexRegeneration(value) {setCommonRegeneration('duplexRegeneration',duplexKeys,value);}
+    function setTriplexRegeneration(value) {setCommonRegeneration('triplexRegeneration',triplexKeys,value);}
     const backwashValue = backwash.trim();
     const duplexRegenerationValue = duplexRegeneration.trim();
     const triplexRegenerationValue = triplexRegeneration.trim();
+    function settingsError() {
+        if (!exportAmount.test(backwashValue)) return 'Adj meg egy érvényes, nem negatív visszamosási értéket.';
+        if (duplexRegenerationValue && !exportAmount.test(duplexRegenerationValue)) return 'Adj meg egy érvényes, nem negatív duplex regenerálási értéket.';
+        if (!exportAmount.test(triplexRegenerationValue)) return 'Adj meg egy érvényes, nem negatív triplex regenerálási értéket.';
+        return '';
+    }
     const copyTimer = react_1.useRef(null);
     react_1.useEffect(()=>()=>clearTimeout(copyTimer.current),[]);
     const [savedSheets,setSavedSheets] = react_1.useState([]);
@@ -1361,17 +1376,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const pressureRO = values.pressureRO || (importing?waterPhoto.ro:null) || (day?'1':'2');
     const columnKeys = {};
     async function save() {
-        if (values.duplexRegeneration !== undefined && !/^\d+(?:[.,]\d+)?$/.test(duplexRegenerationValue)) {
-            setMessage('Adj meg egy érvényes, nem negatív duplex regenerálási értéket.');
-            return;
-        }
+        const error = settingsError();
+        if (error) {setMessage(error);return;}
         if (day && hardnessInputs.some(input=>values[input.rawKey]?.trim() && !values[input.key])) {
             setMessage('Ellenőrizd a beírt EDTA-fogyást.');
             return;
         }
         setBusy(true);
         try {
-            const result=await api({op:'slot',name:'water:'+sheet,rev:revisions[sheet],fields:values});
+            const result=await api({op:'slot',name:'water:'+sheet,rev:revisions[sheet],fields:{...values,backwash:backwashValue,duplexRegeneration:duplexRegenerationValue,triplexRegeneration:triplexRegenerationValue}});
             setRevisions(old=>({...old,[sheet]:result.rev}));
             if(importing){
                 setPhotoSaved(true);
@@ -1470,12 +1483,12 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             const value=String(values[key]??'').trim();
             if(value) cells.set(column,value);
         }
-        if(!cells.size) return blocks;
+        if(!cells.size && !['backwash','duplexRegeneration','triplexRegeneration'].some(key=>String(values[key]??'').trim())) return blocks;
         // Backwash values for filters 401–403, 501–503, 404–405 and 504–505.
         for (const column of ['Z', 'AC', 'AF', 'AI', 'AL', 'AO', 'CS', 'CV', 'CY', 'DB']) {
             cells.set(column, backwashValue);
         }
-        for (const column of ['BI', 'BN']) if (!cells.has(column)) cells.set(column, duplexRegenerationValue);
+        for (const column of ['BI', 'BN']) if (duplexRegenerationValue && !cells.has(column) && !Object.hasOwn(values,columnKeys[column])) cells.set(column, duplexRegenerationValue);
         for (const column of ['CA', 'CF', 'CK']) if (!cells.has(column)) cells.set(column, triplexRegenerationValue);
         if(!day) {
             for(const column of ['EW','EX','EY','EZ','FA']) cells.set(column,'100');
@@ -1508,19 +1521,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             setMessage('Ellenőrizd a beírt EDTA-fogyást.');
             return;
         }
-        const exportAmount = /^\d+(?:[.,]\d+)?$/;
-        if (!exportAmount.test(backwashValue)) {
-            setMessage('Adj meg egy érvényes, nem negatív visszamosási értéket.');
-            return;
-        }
-        if (!exportAmount.test(duplexRegenerationValue)) {
-            setMessage('Adj meg egy érvényes, nem negatív duplex regenerálási értéket.');
-            return;
-        }
-        if (!exportAmount.test(triplexRegenerationValue)) {
-            setMessage('Adj meg egy érvényes, nem negatív triplex regenerálási értéket.');
-            return;
-        }
+        const error = settingsError();
+        if (error) {setMessage(error);return;}
         clearTimeout(copyTimer.current);
         setCopied(false);
         const blocks=block?[block]:filledBlocks();
@@ -1623,15 +1625,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             !ready && message && h('button',{type:'button',onClick:()=>setRetry(n=>n+1)},'Újrapróbálás')),
         h('div',{className:'water-controls water-export'},
             h('label',null,'Szűrők visszamosási értéke',h('input',{
-                type:'text',inputMode:'decimal',value:backwash,disabled:busy,
+                type:'text',inputMode:'decimal',value:backwash,disabled:!ready||busy,
                 onChange:e=>{setBackwash(e.target.value);setMessage('');}
             })),
             h('label',null,'Duplex ioncserélők közös regenerálási értéke (m³)',h('input',{
-                type:'text',inputMode:'decimal',value:duplexRegeneration,disabled:!ready||busy,
+                type:'text',inputMode:'decimal',value:duplexRegeneration,placeholder:'Nincs alapérték',disabled:!ready||busy,
                 onChange:e=>{setDuplexRegeneration(e.target.value);setMessage('');}
             })),
             h('label',null,'Triplex ioncserélők regenerálása (m³)',h('input',{
-                type:'text',inputMode:'decimal',value:triplexRegeneration,disabled:busy,
+                type:'text',inputMode:'decimal',value:triplexRegeneration,disabled:!ready||busy,
                 onChange:e=>{setTriplexRegeneration(e.target.value);setMessage('');}
             })),
             h('button',{type:'button',disabled:!ready||busy,className:'water-copy',onClick:()=>copyExcel('F')},'Másolás Excelbe')),
