@@ -1094,7 +1094,44 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 .kall-truck2-chevron{font-size:24px;line-height:1;transition:transform .15s}
 .kall-truck2-fold[data-expanded="true"] .kall-truck2-chevron{transform:rotate(180deg)}
 }
-</style></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
+</style><style id="kall-touch-feedback-style">
+#root>div>header .kall-global-reset .kall-reset-mobile{display:none!important}
+.kall-reset-notice{position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483647;pointer-events:none;max-width:calc(100vw - 32px);padding:19px 30px;border-radius:20px;background:#fff;color:#20212a;border:1px solid #d6d8e0;box-shadow:0 12px 48px #0005;font:700 21px/1.3 system-ui,-apple-system,sans-serif;text-align:center;white-space:nowrap}
+html.kall-theme-dark .kall-reset-notice,body.kall-theme-dark .kall-reset-notice{background:#292c3c;color:#f0f0f4;border-color:#62677f}
+@media (max-width:767px), (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+#root>div>header .kall-global-reset svg,#root>div>header .kall-global-reset .kall-reset-desktop{display:none!important}
+#root>div>header .kall-global-reset .kall-reset-mobile{display:inline!important}
+}
+@media (pointer:coarse){
+button:not(:disabled):active,[role="button"]:not([aria-disabled="true"]):active,summary:active,input:is([type="button"],[type="submit"],[type="reset"]):not(:disabled):active{filter:brightness(.85)}
+}
+</style>
+<script id="kall-touch-feedback-script">
+(function(){
+  let resetNoticeTimer;
+  window.KallResetNotice=function(){
+    let notice=document.getElementById("kall-reset-notice");
+    if(!notice){
+      notice=document.createElement("div");
+      notice.id="kall-reset-notice";
+      notice.className="kall-reset-notice";
+      notice.setAttribute("role","status");
+      document.body.appendChild(notice);
+    }
+    notice.textContent="Alaphelyzet";
+    clearTimeout(resetNoticeTimer);
+    resetNoticeTimer=setTimeout(function(){notice.remove();},2000);
+  };
+  document.addEventListener("click",function(event){
+    if(!event.isTrusted||!(event.target instanceof Element))return;
+    const control=event.target.closest('button,[role="button"],summary,input[type="button"],input[type="submit"],input[type="reset"],input[type="image"]');
+    if(!control||control.matches(":disabled")||control.closest('[aria-disabled="true"],[inert]'))return;
+    if(typeof navigator.vibrate==="function"){
+      try{navigator.vibrate(12);}catch(error){}
+    }
+  },true);
+})();
+</script></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
 (function(){
 const session='';
 const slots=new Map();
@@ -2058,6 +2095,7 @@ function App() {
     }, [isDark]);
     const handleGlobalReset = () => {
         setGlobalResetKey((k) => k + 1);
+        window.KallResetNotice();
     };
     const handleSelectTopic = (id) => {
         setActiveTopic(id);
@@ -2087,11 +2125,12 @@ function App() {
                         react_1.default.createElement("span", null, "Vil\u00E1gos"))) : (react_1.default.createElement(react_1.default.Fragment, null,
                         react_1.default.createElement(lucide_react_1.Moon, { className: "h-3.5 w-3.5 text-[#5865d8]", "aria-hidden": "true" }),
                         react_1.default.createElement("span", null, "S\u00F6t\u00E9t")))),
-                    react_1.default.createElement("button", { type: "button", onClick: handleGlobalReset, className: `inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] sm:gap-2 sm:px-3.5 sm:text-xs ${isDark
+                    react_1.default.createElement("button", { type: "button", onClick: handleGlobalReset, "aria-label": "Összes alaphelyzet", className: `kall-global-reset inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] sm:gap-2 sm:px-3.5 sm:text-xs ${isDark
                             ? 'border-[#ffffff18] bg-[#252630] text-[#f0f0f4] hover:border-[#ffffff30] hover:bg-[#2b3049]'
                             : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#94A3B8] hover:bg-[#F1F5F9]'}` },
                         react_1.default.createElement(lucide_react_1.RotateCcw, { className: "h-3.5 w-3.5 text-[#D62D36]", "aria-hidden": "true" }),
-                        react_1.default.createElement("span", null, "\u00D6sszes alaphelyzet")),
+                        react_1.default.createElement("span", { className: "kall-reset-desktop" }, "\u00D6sszes alaphelyzet"),
+                        react_1.default.createElement("span", { className: "kall-reset-mobile" }, "Alaphelyzet")),
                     react_1.default.createElement("button", {type:"button",onClick:kallLogout,className:"shrink-0 cursor-pointer rounded-md border border-[#D62D36] px-2 py-1 text-xs font-semibold whitespace-nowrap text-[#D62D36] sm:text-[13px]"}, "Kijelentkez\u00E9s")))),
         react_1.default.createElement("main", { id: "top", className: activeTopic === 'kamiontoltes' ? 'pb-16' : 'mx-auto max-w-[1280px] px-5 pt-7 pb-20 sm:px-8 sm:pt-10' },
             react_1.default.createElement("div", { className: activeTopic === 'kamiontoltes' ? 'mx-auto max-w-[1920px] px-4 pt-4 md:hidden' : 'md:hidden' },
