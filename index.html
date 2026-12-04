@@ -1522,29 +1522,32 @@ function WaterMeasurements({globalResetKey,visible}) {
     const ph = 'pH', conductivity = 'Vezetőképesség', hardness = 'Összes keménység', chlorine = 'Szabad aktív klór';
     function input(section, label) {
         const key = section + '/' + label;
+        const id = 'water-field-' + encodeURIComponent(key);
         const hardnessInput = day && hardnessInputs.find(input=>input.key===key);
-        if (hardnessInput) {
-            const invalidRaw = values[hardnessInput.rawKey]?.trim() && !values[key];
-            const displayed = hardnessEdit?.key===key ? hardnessEdit.raw : (invalidRaw ? values[hardnessInput.rawKey] : values[key] ?? '');
-            return h('label',{key},label,h('input',{
-                type:'text',inputMode:textKeyboard?'text':'decimal',disabled:!ready||busy,value:displayed,
-                'aria-invalid':Boolean(invalidRaw),
-                onFocus:event=>event.target.select(),
-                onChange:event=>{
-                    const raw=event.target.value;
-                    setHardnessEdit({key,raw});
-                    setMessage('');
-                    setDrafts(old=>({...old,[sheet]:withWaterEdta(old[sheet],hardnessInput,raw)}));
-                },
-                onBlur:()=>setHardnessEdit(null)
-            }));
+        const disabled = !ready || busy;
+        const invalidRaw = hardnessInput && values[hardnessInput.rawKey]?.trim() && !values[key];
+        const displayed = hardnessInput
+            ? (hardnessEdit?.key===key ? hardnessEdit.raw : (invalidRaw ? values[hardnessInput.rawKey] : values[key] ?? ''))
+            : (drafts[sheet]?.[key] ?? '');
+        function change(value) {
+            setMessage('');
+            if (hardnessInput) {
+                setHardnessEdit({key,raw:value});
+                setDrafts(old=>({...old,[sheet]:withWaterEdta(old[sheet],hardnessInput,value)}));
+            } else {
+                setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value}}));
+            }
         }
-        return h('label', {key}, label, h('input', {type:'text', inputMode:textKeyboard?'text':'decimal', disabled:!ready || busy, value:drafts[sheet]?.[key] ?? '',
-            onChange:event => {
-                const value = event.target.value;
-                setMessage('');
-                setDrafts(old => ({...old, [sheet]:{...old[sheet], [key]:value}}));
-            }}));
+        return h('div',{key,className:'water-field'},
+            h('label',{htmlFor:id},label),
+            h('div',{className:'water-input-row'},
+                h('input',{id,type:'text',inputMode:textKeyboard?'text':'decimal',disabled,value:displayed,
+                    'aria-invalid':Boolean(invalidRaw),
+                    onFocus:hardnessInput?event=>event.target.select():undefined,
+                    onChange:event=>change(event.target.value),
+                    onBlur:hardnessInput?()=>setHardnessEdit(null):undefined}),
+                h('button',{type:'button',className:'water-x',disabled,'aria-label':label+' – X beírása',
+                    onMouseDown:event=>event.preventDefault(),onClick:()=>change('X')},'X')));
     }
     function group(title, fields, columns='') {
         columns.split(' ').filter(Boolean).forEach((column,index)=>{columnKeys[column]=title+'/'+fields[index];});
@@ -5591,6 +5594,12 @@ html:not(.kall-theme-dark) body {
 .water-controls button:disabled{opacity:.55;cursor:default}
 .water-sheet :is(input,select,button):focus-visible{outline:2px solid #6878db;outline-offset:2px}
 .water-fields input{scroll-margin-block:6rem}
+.water-field{display:grid;align-content:end;gap:.35rem;min-width:0}
+.water-input-row{display:flex;align-items:stretch;gap:4px;min-width:0}
+.water-input-row input{flex:1 1 0;width:0;min-width:0}
+.water-sheet .water-x{flex:0 0 34px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-size:1rem;font-weight:750;cursor:pointer;padding:0;touch-action:manipulation}
+.water-sheet .water-x:active{background:var(--accent);color:white}
+.water-sheet .water-x:disabled{opacity:.5;cursor:default}
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
 .water-copy-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;padding:.85rem 1.5rem;border-radius:14px;background:#166534;color:#fff;font-size:1.05rem;font-weight:750;box-shadow:0 8px 32px #0004}
 @media(max-width:720px){.water-pickers{grid-template-columns:minmax(0,1fr)}.water-pickers label:last-child{grid-column:1/-1}.water-sheet fieldset,.water-pickers{padding:.65rem .75rem .8rem}}
