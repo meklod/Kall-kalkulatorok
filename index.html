@@ -1355,14 +1355,14 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         return first !== undefined && exportAmount.test(String(first)) && keys.every(k=>String(settings[k] ?? '')===String(first)) ? String(first) : fallback;
     }
     const backwash = String(settings.backwash ?? commonDefaults.backwash ?? '500');
-    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,String(commonDefaults.duplexRegeneration??''));
+    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,'');
     const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,String(commonDefaults.triplexRegeneration??'150'));
     function setBackwash(value) {
         markDefault('backwash');
         setDrafts(old=>({...old,[sheet]:{...old[sheet],backwash:value}}));
     }
     function setCommonRegeneration(key,keys,value) {
-        markDefault(key);
+        if(key==='triplexRegeneration') markDefault(key);
         setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}}));
     }
     function setDuplexRegeneration(value) {setCommonRegeneration('duplexRegeneration',duplexKeys,value);}
@@ -1725,7 +1725,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 onChange:e=>{setTriplexRegeneration(e.target.value);setMessage('');}
             })),
             h('button',{type:'button',disabled:!ready||busy,className:'water-copy',onClick:()=>copyExcel('F')},'Másolás Excelbe')),
-        h('p',{className:'water-note'},'A fenti három közös érték módosítását a Mentés gomb új alapértékként is eltárolja. A korábbi mérőlapok változatlanok maradnak.'),
+        h('p',{className:'water-note'},'A Mentés a szűrők és a triplex módosított értékét új alapértékként is eltárolja. A duplex csak az adott mérőlapra érvényes.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
         h('p',{role:'status'},message),
         h('h2',null, day?'950 mérések nappal':'950 mérések éjszaka'),
