@@ -1923,12 +1923,13 @@ const RECIPE_ORDER = [
 const formatKgDec = (val) => new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 }).format(val);
 // Egyedi receptválasztó: a natív <option> szövegének részleges színezését
 // a böngészők nem támogatják megbízhatóan.
-function RecipeText({ label }) {
-    return react_1.default.createElement(react_1.default.Fragment, null,
-        label.split(/(KALL[A-Z0-9]+)/g).map((part, index) =>
-            /^KALL[A-Z0-9]+$/.test(part)
-                ? react_1.default.createElement("span", { key: index, className: "font-bold text-[#dc2626]" }, part)
-                : react_1.default.createElement(react_1.default.Fragment, { key: index }, part)));
+function RecipeText({label}) {
+    const h = react_1.default.createElement;
+    const [name, codes, ...details] = label.split(' · ');
+    return h("span",{className:"denat-recipe-text"},
+        h("strong",null,name),
+        h("span",{className:"denat-recipe-codes"},codes.split(' / ').map(code=>h("span",{key:code},code))),
+        details.length > 0 && h("span",{className:"denat-recipe-details"},details.join(' · ')));
 }
 function RecipePicker({value, options, open, setOpen, onChange, inputBg, isDark, idPrefix, truckNum}) {
     const h = react_1.default.createElement;
@@ -1967,7 +1968,7 @@ function RecipePicker({value, options, open, setOpen, onChange, inputBg, isDark,
     }
     return h(react_1.default.Fragment,null,
         h("button",{id:idPrefix+"-product",type:"button","aria-haspopup":"dialog",onClick:()=>setOpen(true),
-            className:"mt-1.5 flex min-h-[45px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium "+inputBg},
+            className:"denat-recipe-trigger mt-1.5 min-h-[45px] w-full rounded-xl border px-3 py-2 text-left text-sm font-medium "+inputBg},
             h(RecipeText,{label:truckTables_1.DENAT_RECIPES[value].optionLabel}),h("span",{"aria-hidden":true},"⌄")),
         open && h("dialog",{ref:dialog,className:"denat-recipe-sheet"+(isDark?" dark-sheet":""),"aria-labelledby":idPrefix+"-recipe-title",onKeyDown:move,
             onCancel:e=>{e.preventDefault();setOpen(false);}},
@@ -2265,9 +2266,9 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
-                react_1.default.createElement("label", { className: "block text-xs font-semibold" },
-                    "Term\u00E9k / recept\u00FAra",
-                    react_1.default.createElement(RecipePicker, { idPrefix, truckNum, value: recipeId, options:recipeOptions, open:recipeOpen, setOpen:setRecipeOpen, onChange:setRecipeId, inputBg, isDark })),
+                react_1.default.createElement("div", { className: "min-w-0 text-xs font-semibold" },
+                    react_1.default.createElement("label", {htmlFor:idPrefix+"-product"}, "Termék / receptúra"),
+                    sourceTank ? react_1.default.createElement(RecipePicker, { idPrefix, truckNum, value: recipeId, options:recipeOptions, open:recipeOpen, setOpen:setRecipeOpen, onChange:setRecipeId, inputBg, isDark }) : react_1.default.createElement("p",{className:"mt-1.5 text-sm font-normal leading-relaxed"},"Írd be, melyik tartályból szeretnél denaturálni.")),
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Rekeszek sz\u00E1ma",
                     react_1.default.createElement("select", { id: `${idPrefix}-count`, value: count, onChange: (e) => setCount(Number(e.target.value)), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
@@ -2281,7 +2282,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Marad\u00E9k eloszt\u00E1sa",
                     react_1.default.createElement("select", { id: `${idPrefix}-dist`, value: activeDist, onChange: (e) => setDist(e.target.value), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` }, distOptions.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))))),
-            react_1.default.createElement("div", { className: `mb-3.5 rounded-xl px-3.5 py-3 text-[11px] leading-[1.8] ${isDark ? 'bg-[#252630] text-[#a0a1af]' : 'bg-[#f5f5f7] text-[#757784]'}` },
+            sourceTank && react_1.default.createElement("div", { className: `mb-3.5 break-words rounded-xl px-3.5 py-3 text-[11px] leading-[1.8] ${isDark ? 'bg-[#252630] text-[#a0a1af]' : 'bg-[#f5f5f7] text-[#757784]'}` },
                 "Term\u00E9k: ",
                 rec.title,
                 " \u00B7 ",
@@ -5801,6 +5802,13 @@ html:not(.kall-theme-dark) body {
 .water-sheet .water-x:disabled{opacity:.5;cursor:default}
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
 dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;border:0;border-radius:20px;background:#fafafa;color:#172033;box-shadow:0 12px 48px #0005;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.denat-recipe-trigger{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;height:auto}
+.denat-recipe-text{display:grid;gap:4px;min-width:0;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.denat-recipe-text strong{font-size:15px}
+.denat-recipe-codes{display:flex;flex-wrap:wrap;gap:2px 10px;color:#b91c1c;font-size:13px;font-weight:650}
+.denat-recipe-codes>span{max-width:100%}
+.kall-theme-dark .denat-recipe-codes,.dark-sheet .denat-recipe-codes{color:#fca5a5}
+.denat-recipe-details{font-size:13px;font-weight:400}
 .denat-recipe-sheet::backdrop{background:#0005}
 .denat-recipe-sheet.dark-sheet{background:#26262b;color:#f5f5f7}
 .denat-recipe-sheet h3{padding:14px;font-weight:650}
