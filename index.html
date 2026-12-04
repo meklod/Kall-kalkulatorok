@@ -172,6 +172,17 @@ body.kall-login-locked{position:fixed!important;inset:0!important;width:100%!imp
 .kall-login-short{padding:8px 16px}.kall-login-short .kall-login-card{padding:16px 20px}.kall-login-short .kall-login-brand{gap:7px;margin-bottom:8px}.kall-login-short .kall-login-brand img{width:42px;height:42px}.kall-login-short .kall-login-card h1{font-size:23px}.kall-login-short .kall-login-subtitle{margin-bottom:13px}.kall-login-short .kall-login-footer{margin-top:12px}.kall-login-short .kall-login-submit{margin-top:12px;min-height:46px}
 .kall-login-tight{padding:6px 12px}.kall-login-tight .kall-login-card{padding:12px 16px;border-radius:18px}.kall-login-tight .kall-login-brand{display:none}.kall-login-tight .kall-login-footer{display:none}.kall-login-tight .kall-login-subtitle{display:none}.kall-login-tight .kall-login-card h1{font-size:21px;margin:0 0 8px}.kall-login-tight .kall-login-card label{margin-bottom:4px}.kall-login-tight .kall-login-field{min-height:44px}.kall-login-tight .kall-login-field input{padding:8px 0}.kall-login-tight .kall-login-submit{margin-top:8px;min-height:44px}.kall-login-tight .kall-login-error{margin:5px 0 0;font-size:12px}
 .kall-login-ultra .kall-login-card{padding:8px 12px}.kall-login-ultra .kall-login-card h1{display:none}.kall-login-ultra .kall-login-card form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:end}.kall-login-ultra .kall-login-card label,.kall-login-ultra .kall-login-error{grid-column:1/-1}.kall-login-ultra .kall-login-submit{margin:0;padding:0 12px;width:auto}.kall-login-ultra .kall-login-submit svg{display:none}
+</style><style id="kall-lye-info-style">
+.kall-lye-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:1.25rem}
+.kall-lye-info-open{flex:none;min-height:42px;padding:8px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;font-size:14px;font-weight:700;cursor:pointer}
+.kall-lye-info-open.kall-lye-info-dark{background:#252630;color:#f0f0f4;border-color:#454751}
+.kall-lye-info-dialog{position:fixed;inset:auto;left:var(--kall-modal-x,50%);top:var(--kall-modal-y,50%);transform:translate(-50%,-50%);margin:0;width:min(30rem,var(--kall-modal-width,calc(100vw - 24px)));max-width:none;max-height:var(--kall-modal-height,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:16px;border:1px solid #cbd5e1;border-radius:18px;background:#fff;color:#334155;box-shadow:0 12px 48px #0005}
+.kall-lye-info-dialog.kall-lye-info-dark{background:#1e1f28;color:#cbd5e1;border-color:#454751}
+.kall-lye-info-dialog::backdrop{background:#0008}
+.kall-lye-info-dialog h2{margin:0 0 12px;font-size:18px;line-height:1.3;font-weight:750;color:inherit}
+.kall-lye-info-content{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.kall-lye-info-intro{display:grid;gap:8px;margin-bottom:14px}
+.kall-lye-info-dialog>button{width:100%;min-height:44px;margin-top:14px;border:1px solid #8885;border-radius:10px;font-weight:700;background:#8881;color:inherit;cursor:pointer}
 </style><link rel="manifest" href="./manifest.webmanifest?v=4"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v4.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalkulátorok"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
 MIT License
 
@@ -2742,8 +2753,24 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FormulaAccordion = FormulaAccordion;
 const react_1 = __importStar(require("react"));
 const lucide_react_1 = require("lucide-react");
-function FormulaAccordion({ title, children, isDark = false }) {
+function FormulaAccordion({ title, children, isDark = false, popup = false }) {
     const [open, setOpen] = (0, react_1.useState)(false);
+    const dialogRef=react_1.useRef(null);
+    react_1.useEffect(()=>{
+        if(!popup||!open)return;
+        const dialog=dialogRef.current;
+        window.KallModal.open(dialog);
+        return ()=>{if(dialog.open)dialog.close();};
+    },[popup,open]);
+    if(popup){
+        const h=react_1.default.createElement;
+        return h(react_1.default.Fragment,null,
+            h("button",{type:"button",className:"kall-lye-info-open"+(isDark?" kall-lye-info-dark":""),"aria-haspopup":"dialog",onClick:()=>setOpen(true)},"ⓘ Info"),
+            open && window.ReactDOM.createPortal(h("dialog",{ref:dialogRef,className:"kall-lye-info-dialog"+(isDark?" kall-lye-info-dark":""),"aria-label":title,onCancel:e=>{e.preventDefault();setOpen(false);}},
+                h("h2",null,title),
+                h("div",{className:"kall-lye-info-content"},children),
+                h("button",{type:"button",autoFocus:true,onClick:()=>setOpen(false)},"Bezárás")),document.body));
+    }
     return (react_1.default.createElement("div", { className: `mt-4 overflow-hidden rounded-2xl border ${isDark
             ? 'border-[#ffffff12] bg-[#1e1f28]'
             : 'border-[#E2E8F0] bg-white'}` },
@@ -2966,80 +2993,14 @@ function LyeConsumptionCalc({ globalResetKey, isDark }) {
     const minPct = result.valid && result.min !== undefined ? Math.min(100, (result.min / scaleMax) * 100) : 0;
     const maxPct = result.valid && result.max !== undefined ? Math.min(100, (result.max / scaleMax) * 100) : 0;
     return (react_1.default.createElement("section", { id: "lugfogyas", "aria-labelledby": "lugfogyas-heading", className: "scroll-mt-24" },
-        react_1.default.createElement("div", { className: "mb-6" },
-            react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-[#D62D36]" },
-                react_1.default.createElement("span", null, "02. Szennyv\u00EDz"),
-                react_1.default.createElement("span", { className: isDark ? 'text-[#475569]' : 'text-[#CBD5E1]', "aria-hidden": "true" }, "/"),
-                react_1.default.createElement("span", { className: isDark ? 'text-[#a0a1af]' : 'text-[#64748B]' }, "Napi trend alap\u00FA sz\u00E1m\u00EDt\u00E1s")),
-            react_1.default.createElement("h2", { id: "lugfogyas-heading", className: `mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "L\u00FAgfogy\u00E1s sz\u00E1mol\u00F3"),
-            react_1.default.createElement("p", { className: `mt-1.5 max-w-2xl text-[15px] leading-relaxed ${isDark ? 'text-[#a0a1af]' : 'text-[#475569]'}` }, "Add meg a napi trendb\u0151l leolvasott szinteket \u00E9s a visszat\u00F6lt\u00E9sek sz\u00E1m\u00E1t; az elhaszn\u00E1lt l\u00FAg mennyis\u00E9ge azonnal friss\u00FCl.")),
-        react_1.default.createElement("div", { className: "grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12" },
-            react_1.default.createElement("div", { className: `flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-7 ${isDark ? 'border-[#ffffff12] bg-[#1e1f28]' : 'border-[#E2E8F0] bg-white'}` },
-                react_1.default.createElement("div", null,
-                    react_1.default.createElement("h3", { className: `text-base font-bold tracking-tight ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "M\u00E9r\u00E9si adatok"),
-                    react_1.default.createElement("p", { className: `mt-1 mb-6 text-[13px] ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}` }, "Csak az al\u00E1bbi h\u00E1rom mez\u0151t kell kit\u00F6ltened."),
-                    react_1.default.createElement("div", { className: "space-y-5" },
-                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "maximum", label: "Maximum szint", unit: "cm", value: maxLevel, onChange: setMaxLevel, hint: "A napi trend legmagasabb szintje.", inputRef: maxInputRef, isDark: isDark }),
-                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "minimum", label: "Minimum szint", unit: "cm", value: minLevel, onChange: setMinLevel, hint: "A napi trend legalacsonyabb szintje.", isDark: isDark }),
-                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "darab", label: "Visszat\u00F6lt\u00E9sek sz\u00E1ma (db)", unit: "db", placeholder: "pl. 3", type: "number", inputMode: "numeric", min: 0, step: 1, value: refills, onChange: setRefills, hint: "H\u00E1nyszor t\u00F6lt\u00F6tt vissza a maximumra az adott napon?", isDark: isDark }))),
-                react_1.default.createElement("div", { className: "mt-7 flex flex-wrap items-center gap-3 pt-2" },
-                    react_1.default.createElement("button", { type: "button", onClick: handleReset, className: `inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] ${isDark
-                            ? 'border-[#ffffff18] bg-[#252630] text-[#f0f0f4] hover:bg-[#2b3049]'
-                            : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]'}` },
-                        react_1.default.createElement(lucide_react_1.RotateCcw, { className: `h-3.5 w-3.5 ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}`, "aria-hidden": "true" }),
-                        react_1.default.createElement("span", null, "Alaphelyzet")),
-                    react_1.default.createElement("button", { type: "button", onClick: handleClear, className: `inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] ${isDark
-                            ? 'border-[#ffffff12] bg-[#252630] text-[#cbd5e1] hover:bg-[#2b3049]'
-                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]'}` },
-                        react_1.default.createElement(lucide_react_1.Trash2, { className: `h-3.5 w-3.5 ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}`, "aria-hidden": "true" }),
-                        react_1.default.createElement("span", null, "Mez\u0151k t\u00F6rl\u00E9se")))),
-            react_1.default.createElement("div", { className: `flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-5 ${isDark
-                    ? 'border-[#9eacf8]/25 bg-[#2b3049] text-[#f0f0f4]'
-                    : 'border-[#5865d8]/20 bg-[#eeeffc] text-[#1d1d22]'}`, "aria-live": "polite" },
-                react_1.default.createElement("div", null,
-                    react_1.default.createElement("div", { className: `flex items-center justify-between gap-2 text-xs font-semibold tracking-wider ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` },
-                        react_1.default.createElement("span", null, "FELHASZN\u00C1LT L\u00DAG"),
-                        react_1.default.createElement("span", { className: `font-mono text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "15 l/cm")),
-                    react_1.default.createElement("div", { className: "mt-5 flex flex-wrap items-baseline gap-2.5" },
-                        react_1.default.createElement("output", { htmlFor: "maximum minimum darab", className: `font-mono text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.liters !== undefined
-                            ? (0, calculators_1.formatHu)(result.liters, 2)
-                            : '—'),
-                        react_1.default.createElement("span", { className: `font-mono text-lg font-medium ${isDark ? 'text-[#9eacf8]/80' : 'text-[#5865d8]/80'}` }, "liter")),
-                    react_1.default.createElement("p", { className: `mt-3 text-sm leading-relaxed ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}` }, "A megadott szintk\u00FCl\u00F6nbs\u00E9g \u00E9s visszat\u00F6lt\u00E9ssz\u00E1m alapj\u00E1n sz\u00E1m\u00EDtott mennyis\u00E9g."),
-                    react_1.default.createElement("div", { className: `mt-6 border-t pt-4 ${isDark ? 'border-[#9eacf8]/20' : 'border-[#5865d8]/15'}` },
-                        react_1.default.createElement("div", { className: `mb-2 flex items-center justify-between text-[11px] font-medium ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` },
-                            react_1.default.createElement("span", null, "Szinttartom\u00E1ny (min \u2192 max)"),
-                            react_1.default.createElement("span", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.min !== undefined && result.max !== undefined
-                                ? `${(0, calculators_1.formatHu)(result.min, 1)} – ${(0, calculators_1.formatHu)(result.max, 1)} cm`
-                                : '—')),
-                        react_1.default.createElement("div", { className: `relative h-2.5 w-full overflow-hidden rounded-sm ring-1 ${isDark ? 'bg-[#1b1e2e] ring-[#9eacf8]/20' : 'bg-white/80 ring-[#5865d8]/15'}` }, result.valid && (react_1.default.createElement(react_1.default.Fragment, null,
-                            react_1.default.createElement("div", { className: `absolute inset-y-0 left-0 transition-all duration-200 ${isDark ? 'bg-[#475569]' : 'bg-[#94A3B8]'}`, style: { width: `${minPct}%` } }),
-                            react_1.default.createElement("div", { className: `absolute inset-y-0 transition-all duration-200 ${isDark ? 'bg-[#9eacf8]' : 'bg-[#5865d8]'}`, style: {
-                                    left: `${minPct}%`,
-                                    width: `${Math.max(0, maxPct - minPct)}%`,
-                                } }))))),
-                    result.error && (react_1.default.createElement("div", { role: "status", className: `mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium ${isDark
-                            ? 'border-[#f9abb2]/30 bg-[#442b31] text-[#f9abb2]'
-                            : 'border-[#e6b8be] bg-[#fde9ea] text-[#b7515b]'}` },
-                        react_1.default.createElement(lucide_react_1.AlertCircle, { className: "mt-0.5 h-3.5 w-3.5 shrink-0", "aria-hidden": "true" }),
-                        react_1.default.createElement("span", null, result.error)))),
-                react_1.default.createElement("dl", { className: `mt-8 space-y-3 border-t pt-5 text-[13px] ${isDark ? 'border-[#9eacf8]/20' : 'border-[#5865d8]/15'}` },
-                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
-                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Szintk\u00FCl\u00F6nbs\u00E9g"),
-                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.delta !== undefined
-                            ? `${(0, calculators_1.formatHu)(result.delta, 2)} cm`
-                            : '—')),
-                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
-                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Liter / cm"),
-                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` },
-                            calculators_1.LYE_LITER_PER_CM,
-                            " l/cm")),
-                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
-                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Visszat\u00F6lt\u00E9sek"),
-                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.db !== undefined
-                            ? `${(0, calculators_1.formatHu)(result.db)} db${result.db === 0 ? ' (számításban 1)' : ''}`
-                            : '—'))))),
-        react_1.default.createElement(FormulaAccordion_1.FormulaAccordion, { title: "K\u00E9plet \u00E9s sz\u00E1m\u00EDt\u00E1s magyar\u00E1zata", isDark: isDark },
+        react_1.default.createElement("div",{className:"kall-lye-heading"},react_1.default.createElement("h2", { id: "lugfogyas-heading", className: `mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "L\u00FAgfogy\u00E1s sz\u00E1mol\u00F3"),
+                react_1.default.createElement(FormulaAccordion_1.FormulaAccordion, { title: "K\u00E9plet \u00E9s sz\u00E1m\u00EDt\u00E1s magyar\u00E1zata", isDark: isDark, popup:true },
+                react_1.default.createElement("div",{className:"kall-lye-info-intro"},react_1.default.createElement("p",null,"Add meg a napi trendb\u0151l leolvasott szinteket \u00E9s a visszat\u00F6lt\u00E9sek sz\u00E1m\u00E1t; az elhaszn\u00E1lt l\u00FAg mennyis\u00E9ge azonnal friss\u00FCl."),
+                react_1.default.createElement("p",null,"Csak az al\u00E1bbi h\u00E1rom mez\u0151t kell kit\u00F6ltened."),
+                react_1.default.createElement("p",null,"A napi trend legmagasabb szintje."),
+                react_1.default.createElement("p",null,"A napi trend legalacsonyabb szintje."),
+                react_1.default.createElement("p",null,"H\u00E1nyszor t\u00F6lt\u00F6tt vissza a maximumra az adott napon?"),
+                react_1.default.createElement("p",null,"A megadott szintk\u00FCl\u00F6nbs\u00E9g \u00E9s visszat\u00F6lt\u00E9ssz\u00E1m alapj\u00E1n sz\u00E1m\u00EDtott mennyis\u00E9g.")),
             react_1.default.createElement("code", { className: `mb-4 block rounded-xl border p-4 font-mono text-sm font-semibold ${isDark
                     ? 'border-[#ffffff12] bg-[#252630] text-[#f0f0f4]'
                     : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]'}` }, "10 \u00D7 1,5 \u00D7 (maximum \u2212 minimum) \u00D7 visszat\u00F6lt\u00E9sek"),
@@ -3078,7 +3039,71 @@ function LyeConsumptionCalc({ globalResetKey, isDark }) {
                         " liter"))) : (react_1.default.createElement("p", null,
                     react_1.default.createElement("strong", { className: isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]' }, "P\u00E9lda:"),
                     " 10 \u00D7 1,5 \u00D7 (185 \u2212 154) \u00D7 5 = 2 325 liter.")),
-                react_1.default.createElement("p", { className: isDark ? 'text-[#a0a1af]' : 'text-[#64748B]' }, "A sz\u00E1m\u00EDt\u00E1s az eredeti Excel-k\u00E9pletet k\u00F6veti, \u00E9s nem veszi figyelembe az egy\u00E9b \u00FCzemviteli korrekci\u00F3kat.")))));
+                react_1.default.createElement("p", { className: isDark ? 'text-[#a0a1af]' : 'text-[#64748B]' }, "A sz\u00E1m\u00EDt\u00E1s az eredeti Excel-k\u00E9pletet k\u00F6veti, \u00E9s nem veszi figyelembe az egy\u00E9b \u00FCzemviteli korrekci\u00F3kat.")))),
+        react_1.default.createElement("div", { className: "grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12" },
+            react_1.default.createElement("div", { className: `flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-7 ${isDark ? 'border-[#ffffff12] bg-[#1e1f28]' : 'border-[#E2E8F0] bg-white'}` },
+                react_1.default.createElement("div", null,
+                    react_1.default.createElement("h3", { className: `text-base font-bold tracking-tight ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "M\u00E9r\u00E9si adatok"),
+                    react_1.default.createElement("div", { className: "space-y-5" },
+                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "maximum", label: "Maximum szint", unit: "cm", value: maxLevel, onChange: setMaxLevel, inputRef: maxInputRef, isDark: isDark }),
+                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "minimum", label: "Minimum szint", unit: "cm", value: minLevel, onChange: setMinLevel, isDark: isDark }),
+                        react_1.default.createElement(NumericInput_1.NumericInput, { id: "darab", label: "Visszat\u00F6lt\u00E9sek sz\u00E1ma (db)", unit: "db", placeholder: "pl. 3", type: "number", inputMode: "numeric", min: 0, step: 1, value: refills, onChange: setRefills, isDark: isDark }))),
+                react_1.default.createElement("div", { className: "mt-7 flex flex-wrap items-center gap-3 pt-2" },
+                    react_1.default.createElement("button", { type: "button", onClick: handleReset, className: `inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] ${isDark
+                            ? 'border-[#ffffff18] bg-[#252630] text-[#f0f0f4] hover:bg-[#2b3049]'
+                            : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]'}` },
+                        react_1.default.createElement(lucide_react_1.RotateCcw, { className: `h-3.5 w-3.5 ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}`, "aria-hidden": "true" }),
+                        react_1.default.createElement("span", null, "Alaphelyzet")),
+                    react_1.default.createElement("button", { type: "button", onClick: handleClear, className: `inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] ${isDark
+                            ? 'border-[#ffffff12] bg-[#252630] text-[#cbd5e1] hover:bg-[#2b3049]'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]'}` },
+                        react_1.default.createElement(lucide_react_1.Trash2, { className: `h-3.5 w-3.5 ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}`, "aria-hidden": "true" }),
+                        react_1.default.createElement("span", null, "Mez\u0151k t\u00F6rl\u00E9se")))),
+            react_1.default.createElement("div", { className: `flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-5 ${isDark
+                    ? 'border-[#9eacf8]/25 bg-[#2b3049] text-[#f0f0f4]'
+                    : 'border-[#5865d8]/20 bg-[#eeeffc] text-[#1d1d22]'}`, "aria-live": "polite" },
+                react_1.default.createElement("div", null,
+                    react_1.default.createElement("div", { className: `flex items-center justify-between gap-2 text-xs font-semibold tracking-wider ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` },
+                        react_1.default.createElement("span", null, "FELHASZN\u00C1LT L\u00DAG"),
+                        react_1.default.createElement("span", { className: `font-mono text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "15 l/cm")),
+                    react_1.default.createElement("div", { className: "mt-5 flex flex-wrap items-baseline gap-2.5" },
+                        react_1.default.createElement("output", { htmlFor: "maximum minimum darab", className: `font-mono text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.liters !== undefined
+                            ? (0, calculators_1.formatHu)(result.liters, 2)
+                            : '—'),
+                        react_1.default.createElement("span", { className: `font-mono text-lg font-medium ${isDark ? 'text-[#9eacf8]/80' : 'text-[#5865d8]/80'}` }, "liter")),
+                    react_1.default.createElement("div", { className: `mt-6 border-t pt-4 ${isDark ? 'border-[#9eacf8]/20' : 'border-[#5865d8]/15'}` },
+                        react_1.default.createElement("div", { className: `mb-2 flex items-center justify-between text-[11px] font-medium ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` },
+                            react_1.default.createElement("span", null, "Szinttartom\u00E1ny (min \u2192 max)"),
+                            react_1.default.createElement("span", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.min !== undefined && result.max !== undefined
+                                ? `${(0, calculators_1.formatHu)(result.min, 1)} – ${(0, calculators_1.formatHu)(result.max, 1)} cm`
+                                : '—')),
+                        react_1.default.createElement("div", { className: `relative h-2.5 w-full overflow-hidden rounded-sm ring-1 ${isDark ? 'bg-[#1b1e2e] ring-[#9eacf8]/20' : 'bg-white/80 ring-[#5865d8]/15'}` }, result.valid && (react_1.default.createElement(react_1.default.Fragment, null,
+                            react_1.default.createElement("div", { className: `absolute inset-y-0 left-0 transition-all duration-200 ${isDark ? 'bg-[#475569]' : 'bg-[#94A3B8]'}`, style: { width: `${minPct}%` } }),
+                            react_1.default.createElement("div", { className: `absolute inset-y-0 transition-all duration-200 ${isDark ? 'bg-[#9eacf8]' : 'bg-[#5865d8]'}`, style: {
+                                    left: `${minPct}%`,
+                                    width: `${Math.max(0, maxPct - minPct)}%`,
+                                } }))))),
+                    result.error && (react_1.default.createElement("div", { role: "status", className: `mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium ${isDark
+                            ? 'border-[#f9abb2]/30 bg-[#442b31] text-[#f9abb2]'
+                            : 'border-[#e6b8be] bg-[#fde9ea] text-[#b7515b]'}` },
+                        react_1.default.createElement(lucide_react_1.AlertCircle, { className: "mt-0.5 h-3.5 w-3.5 shrink-0", "aria-hidden": "true" }),
+                        react_1.default.createElement("span", null, result.error)))),
+                react_1.default.createElement("dl", { className: `mt-8 space-y-3 border-t pt-5 text-[13px] ${isDark ? 'border-[#9eacf8]/20' : 'border-[#5865d8]/15'}` },
+                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
+                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Szintk\u00FCl\u00F6nbs\u00E9g"),
+                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.delta !== undefined
+                            ? `${(0, calculators_1.formatHu)(result.delta, 2)} cm`
+                            : '—')),
+                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
+                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Liter / cm"),
+                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` },
+                            calculators_1.LYE_LITER_PER_CM,
+                            " l/cm")),
+                    react_1.default.createElement("div", { className: "flex items-center justify-between gap-4" },
+                        react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "Visszat\u00F6lt\u00E9sek"),
+                        react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.db !== undefined
+                            ? `${(0, calculators_1.formatHu)(result.db)} db${result.db === 0 ? ' (számításban 1)' : ''}`
+                            : '—')))))));
 }
 
 },
@@ -3159,23 +3184,35 @@ function LyeMixingCalc({ globalResetKey, isDark }) {
         ? Math.min(100 - currPct - concAddPct, (result.waterVolume / calculators_1.CALIBRATED_CAPACITY) * 100)
         : 0;
     return (react_1.default.createElement("section", { id: "lugkeveres", "aria-labelledby": "lugkeveres-heading", className: "scroll-mt-24" },
-        react_1.default.createElement("div", { className: "mb-6" },
-            react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-[#D62D36]" },
-                react_1.default.createElement("span", null, "04. Technol\u00F3gia"),
-                react_1.default.createElement("span", { className: isDark ? 'text-[#475569]' : 'text-[#CBD5E1]', "aria-hidden": "true" }, "/"),
-                react_1.default.createElement("span", { className: isDark ? 'text-[#a0a1af]' : 'text-[#64748B]' }, "Kalibr\u00E1lt kever\u00E9si kalkul\u00E1tor (87,2% = 202,3 m\u00B3)")),
-            react_1.default.createElement("h2", { id: "lugkeveres-heading", className: `mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "22%-os l\u00FAg bekever\u00E9se"),
-            react_1.default.createElement("p", { className: `mt-1.5 max-w-2xl text-[15px] leading-relaxed ${isDark ? 'text-[#a0a1af]' : 'text-[#475569]'}` }, "Add meg a h\u00EDg l\u00FAg koncentr\u00E1ci\u00F3j\u00E1t \u00E9s aktu\u00E1lis szintj\u00E9t, majd v\u00E1laszd ki a c\u00E9lszintet. Kalibr\u00E1ci\u00F3: 87,2%-os szint = 202,3 m\u00B3.")),
+        react_1.default.createElement("div",{className:"kall-lye-heading"},react_1.default.createElement("h2", { id: "lugkeveres-heading", className: `mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "22%-os l\u00FAg bekever\u00E9se"),
+                react_1.default.createElement(FormulaAccordion_1.FormulaAccordion, { title: "Kever\u00E9si ar\u00E1ny k\u00E9plete \u00E9s felt\u00E9telez\u00E9sei", isDark: isDark, popup:true },
+                react_1.default.createElement("div",{className:"kall-lye-info-intro"},react_1.default.createElement("p",null,"Add meg a h\u00EDg l\u00FAg koncentr\u00E1ci\u00F3j\u00E1t \u00E9s aktu\u00E1lis szintj\u00E9t, majd v\u00E1laszd ki a c\u00E9lszintet. Kalibr\u00E1ci\u00F3: 87,2%-os szint = 202,3 m\u00B3."),
+                react_1.default.createElement("p",null,"\u00C1ll\u00EDtsd be a k\u00EDv\u00E1nt v\u00E9gs\u0151 tart\u00E1lyszintet is. P\u00E9ld\u00E1ul: 90%."),
+                react_1.default.createElement("p",null,"\u00CDrd be a c\u00E9lszintet (ak\u00E1r tizedesvessz\u0151vel), vagy haszn\u00E1ld a cs\u00FAszk\u00E1t."),
+                react_1.default.createElement("p",null,"Kalibr\u00E1lt t\u00E9rfogatokkal becs\u00FClt ar\u00E1ny: \u00F6sszes hozz\u00E1adott folyad\u00E9k / t\u00F6m\u00E9ny l\u00FAg.")),
+            react_1.default.createElement("div", { className: "mb-4 space-y-2" }, [
+                'Kalibráció: 202,3 m³ / 0,872 ≈ 232,00 m³ teljes térfogat',
+                'V₀ = 232,00 × aktuális szint / 100',
+                'Vᶜél = 232,00 × célszint / 100',
+                'Vₜömény = (22 × Vᶜél − c × V₀) / 48',
+                'Vᵥíz = Vᶜél − V₀ − Vₜömény',
+            ].map((formula) => (react_1.default.createElement("code", { key: formula, className: `block rounded-xl border p-3.5 font-mono text-[13px] font-semibold ${isDark
+                    ? 'border-[#ffffff12] bg-[#252630] text-[#f0f0f4]'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]'}` }, formula)))),
+            react_1.default.createElement("div", { className: "space-y-2.5" },
+                react_1.default.createElement("p", null, "A kever\u00E9si ar\u00E1ny az \u00F6sszes hozz\u00E1adand\u00F3 folyad\u00E9k \u00E9s a hozz\u00E1adand\u00F3 48%-os l\u00FAg h\u00E1nyadosa. Az \u00E9rtelmez\u00E9s sorban l\u00E1that\u00F3 a hozz\u00E1adott v\u00EDz \u00E9s t\u00F6m\u00E9ny l\u00FAg ar\u00E1nya is."),
+                react_1.default.createElement("p", { className: isDark ? 'text-[#a0a1af]' : 'text-[#475569]' },
+                    react_1.default.createElement("strong", { className: isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]' }, "Fontos:"),
+                    " az egyetlen megadott kalibr\u00E1ci\u00F3s pontb\u00F3l csak akkor sz\u00E1m\u00EDthat\u00F3k tov\u00E1bbi szintek ar\u00E1nyosan, ha a tart\u00E1ly szintjelz\u00E9se t\u00E9rfogatar\u00E1nyos (vagy a tart\u00E1ly keresztmetszete \u00E1lland\u00F3). Ha nem az, szint\u2013t\u00E9rfogat t\u00E1bl\u00E1zat sz\u00FCks\u00E9ges. Ez egyszer\u0171s\u00EDtett t\u00E9rfogati koncentr\u00E1ci\u00F3m\u00E9rleg, nem korrig\u00E1lja az oldatok s\u0171r\u0171s\u00E9g\u00E9t \u00E9s a kever\u00E9s k\u00F6zbeni t\u00E9rfogatv\u00E1ltoz\u00E1st. T\u00E9nyleges \u00FCzemi adagol\u00E1s el\u0151tt a technol\u00F3giai el\u0151\u00EDr\u00E1sokkal ellen\u0151rizd.")))),
         react_1.default.createElement("div", { className: "grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12" },
             react_1.default.createElement("div", { className: `flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-7 ${isDark ? 'border-[#ffffff12] bg-[#1e1f28]' : 'border-[#E2E8F0] bg-white'}` },
                 react_1.default.createElement("div", null,
                     react_1.default.createElement("h3", { className: `text-base font-bold tracking-tight ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "Aktu\u00E1lis m\u00E9r\u00E9sek"),
-                    react_1.default.createElement("p", { className: `mt-1 mb-6 text-[13px] ${isDark ? 'text-[#a0a1af]' : 'text-[#64748B]'}` }, "\u00C1ll\u00EDtsd be a k\u00EDv\u00E1nt v\u00E9gs\u0151 tart\u00E1lyszintet is. P\u00E9ld\u00E1ul: 90%."),
                     react_1.default.createElement("div", { className: "space-y-5" },
                         react_1.default.createElement(NumericInput_1.NumericInput, { id: "mixConc", label: "H\u00EDg l\u00FAg utols\u00F3 m\u00E9rt koncentr\u00E1ci\u00F3ja", unit: "%", value: conc, onChange: setConc, placeholder: "Pl. 23,52", inputRef: concInputRef, isDark: isDark }),
                         react_1.default.createElement(NumericInput_1.NumericInput, { id: "mixLevel", label: "H\u00EDg l\u00FAgtart\u00E1ly aktu\u00E1lis szintje", unit: "%", value: level, onChange: setLevel, placeholder: "Pl. 25,78", isDark: isDark }),
                         react_1.default.createElement("div", null,
-                            react_1.default.createElement(NumericInput_1.NumericInput, { id: "mixTarget", label: "Meddig szeretn\u00E9d keverni a tart\u00E1lyt?", unit: "%", value: target, onChange: setTarget, placeholder: "Pl. 90", hint: "\u00CDrd be a c\u00E9lszintet (ak\u00E1r tizedesvessz\u0151vel), vagy haszn\u00E1ld a cs\u00FAszk\u00E1t.", isDark: isDark }),
+                            react_1.default.createElement(NumericInput_1.NumericInput, { id: "mixTarget", label: "Meddig szeretn\u00E9d keverni a tart\u00E1lyt?", unit: "%", value: target, onChange: setTarget, placeholder: "Pl. 90", isDark: isDark }),
                             react_1.default.createElement("div", { className: "mt-3 space-y-2.5" },
                                 react_1.default.createElement("div", null,
                                     react_1.default.createElement("input", { id: "mixTargetSlider", type: "range", min: 1, max: 100, step: 1, value: sliderValue, "aria-label": "Kever\u00E9s c\u00E9lszintje sz\u00E1zal\u00E9kban", onChange: (e) => setTarget(e.target.value), className: "h-6 w-full cursor-pointer accent-[#D62D36]" }),
@@ -3197,12 +3234,7 @@ function LyeMixingCalc({ globalResetKey, isDark }) {
                                         preset,
                                         "%"));
                                 }))))),
-                    react_1.default.createElement("div", { className: `mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-4 font-mono text-xs font-medium ${isDark ? 'border-[#ffffff12] text-[#a0a1af]' : 'border-[#F1F5F9] text-[#475569]'}` },
-                        react_1.default.createElement("span", null, "T\u00F6m\u00E9ny l\u00FAg: 48%"),
-                        react_1.default.createElement("span", { className: isDark ? 'text-[#475569]' : 'text-[#CBD5E1]', "aria-hidden": "true" }, "\u00B7"),
-                        react_1.default.createElement("span", null, "C\u00E9lkoncentr\u00E1ci\u00F3: 22%"),
-                        react_1.default.createElement("span", { className: isDark ? 'text-[#475569]' : 'text-[#CBD5E1]', "aria-hidden": "true" }, "\u00B7"),
-                        react_1.default.createElement("span", null, "87,2% = 202,3 m\u00B3"))),
+                    null),
                 react_1.default.createElement("div", { className: "mt-6 flex flex-wrap items-center gap-3 pt-2" },
                     react_1.default.createElement("button", { type: "button", onClick: handleClear, className: `inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D62D36] ${isDark
                             ? 'border-[#ffffff12] bg-[#252630] text-[#cbd5e1] hover:bg-[#2b3049]'
@@ -3224,7 +3256,6 @@ function LyeMixingCalc({ globalResetKey, isDark }) {
                             ? (0, calculators_1.formatHu)(result.ratio, 2)
                             : result.valid ? 'Csak víz' : '—'),
                         result.valid && result.ratio !== undefined && (react_1.default.createElement("span", { className: `font-mono text-base font-medium ${isDark ? 'text-[#9eacf8]/80' : 'text-[#5865d8]/80'}` }, "\u00F6sszes / t\u00F6m\u00E9ny"))),
-                    react_1.default.createElement("p", { className: `mt-3 text-sm leading-relaxed ${isDark ? 'text-[#cbd5e1]' : 'text-[#475569]'}` }, "Kalibr\u00E1lt t\u00E9rfogatokkal becs\u00FClt ar\u00E1ny: \u00F6sszes hozz\u00E1adott folyad\u00E9k / t\u00F6m\u00E9ny l\u00FAg."),
                     react_1.default.createElement("div", { className: `mt-6 border-t pt-4 ${isDark ? 'border-[#9eacf8]/20' : 'border-[#5865d8]/15'}` },
                         react_1.default.createElement("div", { className: `mb-2 flex items-center justify-between text-[11px] font-medium ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` },
                             react_1.default.createElement("span", null, "Tart\u00E1ly t\u00F6lt\u00F6tts\u00E9g \u00E9s adagol\u00E1s"),
@@ -3282,22 +3313,7 @@ function LyeMixingCalc({ globalResetKey, isDark }) {
                         react_1.default.createElement("dt", { className: isDark ? 'text-[#a0a1af]' : 'text-[#757784]' }, "V\u00EDz (becs\u00FClt)"),
                         react_1.default.createElement("dd", { className: `font-mono font-semibold tabular-nums ${isDark ? 'text-[#9eacf8]' : 'text-[#5865d8]'}` }, result.valid && result.waterVolume !== undefined
                             ? `${(0, calculators_1.formatHu)(result.waterVolume, 2)} m³`
-                            : '—'))))),
-        react_1.default.createElement(FormulaAccordion_1.FormulaAccordion, { title: "Kever\u00E9si ar\u00E1ny k\u00E9plete \u00E9s felt\u00E9telez\u00E9sei", isDark: isDark },
-            react_1.default.createElement("div", { className: "mb-4 space-y-2" }, [
-                'Kalibráció: 202,3 m³ / 0,872 ≈ 232,00 m³ teljes térfogat',
-                'V₀ = 232,00 × aktuális szint / 100',
-                'Vᶜél = 232,00 × célszint / 100',
-                'Vₜömény = (22 × Vᶜél − c × V₀) / 48',
-                'Vᵥíz = Vᶜél − V₀ − Vₜömény',
-            ].map((formula) => (react_1.default.createElement("code", { key: formula, className: `block rounded-xl border p-3.5 font-mono text-[13px] font-semibold ${isDark
-                    ? 'border-[#ffffff12] bg-[#252630] text-[#f0f0f4]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]'}` }, formula)))),
-            react_1.default.createElement("div", { className: "space-y-2.5" },
-                react_1.default.createElement("p", null, "A kever\u00E9si ar\u00E1ny az \u00F6sszes hozz\u00E1adand\u00F3 folyad\u00E9k \u00E9s a hozz\u00E1adand\u00F3 48%-os l\u00FAg h\u00E1nyadosa. Az \u00E9rtelmez\u00E9s sorban l\u00E1that\u00F3 a hozz\u00E1adott v\u00EDz \u00E9s t\u00F6m\u00E9ny l\u00FAg ar\u00E1nya is."),
-                react_1.default.createElement("p", { className: isDark ? 'text-[#a0a1af]' : 'text-[#475569]' },
-                    react_1.default.createElement("strong", { className: isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]' }, "Fontos:"),
-                    " az egyetlen megadott kalibr\u00E1ci\u00F3s pontb\u00F3l csak akkor sz\u00E1m\u00EDthat\u00F3k tov\u00E1bbi szintek ar\u00E1nyosan, ha a tart\u00E1ly szintjelz\u00E9se t\u00E9rfogatar\u00E1nyos (vagy a tart\u00E1ly keresztmetszete \u00E1lland\u00F3). Ha nem az, szint\u2013t\u00E9rfogat t\u00E1bl\u00E1zat sz\u00FCks\u00E9ges. Ez egyszer\u0171s\u00EDtett t\u00E9rfogati koncentr\u00E1ci\u00F3m\u00E9rleg, nem korrig\u00E1lja az oldatok s\u0171r\u0171s\u00E9g\u00E9t \u00E9s a kever\u00E9s k\u00F6zbeni t\u00E9rfogatv\u00E1ltoz\u00E1st. T\u00E9nyleges \u00FCzemi adagol\u00E1s el\u0151tt a technol\u00F3giai el\u0151\u00EDr\u00E1sokkal ellen\u0151rizd.")))));
+                            : '—')))))));
 }
 
 },
