@@ -1664,9 +1664,9 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 h('button',{type:'button',className:'water-x',disabled,'aria-label':label+' – X beírása',
                     onMouseDown:event=>event.preventDefault(),onClick:()=>change('X')},'X')));
     }
-    function group(title, fields, columns='') {
+    function group(title, fields, columns='', hiddenFields=[]) {
         columns.split(' ').filter(Boolean).forEach((column,index)=>{columnKeys[column]=title+'/'+fields[index];});
-        return h('fieldset', {key:title}, h('legend', null, title), h('div', {className:'water-fields'}, fields.map(f=>input(title,f))));
+        return h('fieldset', {key:title}, h('legend', null, title), h('div', {className:'water-fields'}, fields.filter(f=>!hiddenFields.includes(f)).map(f=>input(title,f))));
     }
     const ro = [ph,conductivity,hardness,'Retentátum vezetőképessége','Csatornára menő','Permeátum','Hőmérséklet'];
     return h('section', {className:'water-sheet', 'aria-label':'Vízüzem', onKeyDown:event => moveFieldFocus(event, ".water-fields input")},
@@ -1735,7 +1735,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         day && group('Abszorberek – 160 mechanika',['Ammónium (95P903A)'],'AP'),
         day && group('Abszorberek – 160 GAC',['Szabad aktív klór adagolás előtt','Szabad aktív klór adagolás után'],'AQ AR'),
         group('Toronyról lejövő (95P981A–95P982B)',[ph,conductivity,...(day?[hardness,'Mangán','Arzén','Összklór',chlorine,'Vas']:[])],day?'BB BD BC AZ BA AW AX AY':'BB BD'),
-        ...['F171','F172','F201','F202','F203'].map(id=>group('Ioncserélő · '+id,[ph,conductivity,'Átfolyt (m³)',hardness,'Regenerálás (m³)'],({F171:'BE BG BH BF BI',F172:'BJ BL BM BK BN',F201:'BW BY BZ BX CA',F202:'CB CD CE CC CF',F203:'CG CI CJ CH CK'})[id])),
+        ...['F171','F172','F201','F202','F203'].map(id=>group('Ioncserélő · '+id,[ph,conductivity,'Átfolyt (m³)',hardness,'Regenerálás (m³)'],({F171:'BE BG BH BF BI',F172:'BJ BL BM BK BN',F201:'BW BY BZ BX CA',F202:'CB CD CE CC CF',F203:'CG CI CJ CH CK'})[id],['Regenerálás (m³)'])),
         !day && group('Vegyszerszintek',['Anti-scale (%)','Biocid (%)','Bopac (%)','Vasszulfát (%)'],'EU EV FB FC'),
         group('Technológiai vízszivattyúk',[conductivity,hardness,ph],'CL CM CN'),
         group('Abszorberek után – 120 GAC',[...(day?['Vas','Mangán','Arzén']:[]),chlorine,'95F504 (m³)','95F505 (m³)','SDI index'],day?'DD DE DF DG DH DI DJ':'DG DH DI DJ'),
