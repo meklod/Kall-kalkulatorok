@@ -1579,8 +1579,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 try {box.select();if(!document.execCommand('copy'))throw Error();} finally {box.remove();}
             }
             setMessage(h('span',{className:'water-copy-message'},!block
-                ? 'Illeszd be egy Ctrl+V-vel az F'+excelRow+' cellába.'
-                : 'Illeszd be a kijelölt sor '+start+' oszlopától.'));
+                ? 'A vízüzemi logsheet F'+excelRow+' cellájába illeszd be az adatokat Ctrl+V-vel.'
+                : 'A vízüzemi logsheet kijelölt sorába illeszd be az adatokat a(z) '+start+' oszloptól kezdve.'));
             setCopied(true);
             clearTimeout(copyTimer.current);
             copyTimer.current=setTimeout(()=>setCopied(false),1000);
