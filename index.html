@@ -1889,7 +1889,8 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
     const [count, setCount] = field(denatSlot,'count',1);
     const [limitStr, setLimitStr] = field(denatSlot,'limitStr','');
     const [dist, setDist] = field(denatSlot,'dist','all');
-    const [liters, setLiters] = field(denatSlot,'liters',['0', '0', '0', '0']);
+    const [storedLiters, setLiters] = field(denatSlot,'liters',['', '', '', '']);
+    const liters = (0, react_1.useMemo)(()=>storedLiters.every(v=>v==='0') ? storedLiters.map(()=> '') : storedLiters,[storedLiters]);
     const [actualIngWeights, setActualIngWeights] = field(denatSlot,'actualIngWeights',{ al: '', first: '', second: '', bitrex: '' });
     const [savedNotice, setSavedNotice] = (0, react_1.useState)('idle');
     const handleReset = () => {
@@ -1900,7 +1901,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
         setCount(1);
         setLimitStr('');
         setDist('all');
-        setLiters(['0', '0', '0', '0']);
+        setLiters(['', '', '', '']);
         setActualIngWeights({ al: '', first: '', second: '', bitrex: '' });
     };
     (0, react_1.useEffect)(() => {
@@ -3160,7 +3161,8 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const [compCount, setCompCount] = field('truck'+truckNum,'compCount',1);
     const [maxWeightStr, setMaxWeightStr] = field('truck'+truckNum,'maxWeightStr','');
     const [deductFrom, setDeductFrom] = field('truck'+truckNum,'deductFrom','all');
-    const [liters, setLiters] = field('truck'+truckNum,'liters',['0', '0', '0', '0']);
+    const [storedLiters, setLiters] = field('truck'+truckNum,'liters',['', '', '', '']);
+    const liters = (0, react_1.useMemo)(()=>storedLiters.every(v=>v==='0') ? storedLiters.map(()=> '') : storedLiters,[storedLiters]);
     const [actualLoadedWeights, setActualLoadedWeights] = field('truck'+truckNum,'actualLoadedWeights',['', '', '', '']);
     const [storedGrade, setGrade] = field('truck'+truckNum,'grade',0);
     const gradeForTank = (tank) => new Map([["101", 0], ["102", 1], ["609", 1], ["603", 0]]).get(tank.trim());
@@ -3176,7 +3178,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
         setCompCount(1);
         setMaxWeightStr('');
         setDeductFrom('all');
-        setLiters(['0', '0', '0', '0']);
+        setLiters(['', '', '', '']);
         setActualLoadedWeights(['', '', '', '']);
         setGrade(0);
     };
