@@ -2981,7 +2981,7 @@ const truckCalculations_1 = require("../utils/truckCalculations");
 function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord, }) {
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
     const [sourceTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
-    // Estimated loading duration only; independent of equipment and weight entry.
+    // Estimated loading duration: calibrated by planned compartment kg; 603/609 keep their separate fixed times.
     const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
     const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
         try { const saved = JSON.parse(localStorage.getItem(loadingTimerKey) || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
@@ -3000,11 +3000,17 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     };
     const startLoadingTimer = (i) => {
         const tank = sourceTank.trim();
-        const duration = new Map([["101", 27], ["102", 28], ["609", 26], ["603", 32]]).get(tank);
-        if (!duration) { window.alert("Ehhez a forrástartályhoz nincs beállított töltési idő (101, 102, 609, 603)."); return; }
+        if (!tank) { window.alert("Add meg a forrástartályt!"); return; }
+        const fixedDurationMs = new Map([["609", 26 * 60000], ["603", 32 * 60000]]).get(tank);
+        let durationMs = fixedDurationMs;
+        if (durationMs === undefined) {
+            const kg = evaluation.ok && evaluation.feasible ? evaluation.alloc.parts[i]?.kg : null;
+            if (!Number.isFinite(kg) || kg <= 0) { window.alert("Adj meg érvényes, pozitív töltendő tömeget ehhez a rekeszhez!"); return; }
+            durationMs = Math.max(1, Math.round(kg * 1651 / 24000)) * 1000;
+        }
         const now = Date.now();
         setLoadingNow(now);
-        setLoadingTimers(prev => prev[i] && prev[i].end > now ? prev : ({...prev, [i]: {end: now + duration * 60000, tank}}));
+        setLoadingTimers(prev => prev[i] && prev[i].end > now ? prev : ({...prev, [i]: {end: now + durationMs, tank}}));
     };
     const [compCount, setCompCount] = field('truck'+truckNum,'compCount',1);
     const [maxWeightStr, setMaxWeightStr] = field('truck'+truckNum,'maxWeightStr','');
