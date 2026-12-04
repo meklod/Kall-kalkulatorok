@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "KALL Kalkulátorok",
-  "short_name": "KALL",
-  "description": "KALL üzemi kalkulátorok",
+  "name": "Kalkulátorok",
+  "short_name": "Kalkulátorok",
+  "description": "Üzemi kalkulátorok",
   "lang": "hu",
   "start_url": "./",
   "scope": "./",
