@@ -1263,6 +1263,7 @@ function waterToday() { return waterDateFormat.format(new Date()); }
 function WaterMeasurements({globalResetKey,visible}) {
     const h = react_1.default.createElement;
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
+    const [textKeyboard, setTextKeyboard] = react_1.useState(false);
     const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
     const [today,setToday] = react_1.useState(waterToday);
     const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || '');
@@ -1526,7 +1527,7 @@ function WaterMeasurements({globalResetKey,visible}) {
             const invalidRaw = values[hardnessInput.rawKey]?.trim() && !values[key];
             const displayed = hardnessEdit?.key===key ? hardnessEdit.raw : (invalidRaw ? values[hardnessInput.rawKey] : values[key] ?? '');
             return h('label',{key},label,h('input',{
-                type:'text',inputMode:'decimal',disabled:!ready||busy,value:displayed,
+                type:'text',inputMode:textKeyboard?'text':'decimal',disabled:!ready||busy,value:displayed,
                 'aria-invalid':Boolean(invalidRaw),
                 onFocus:event=>event.target.select(),
                 onChange:event=>{
@@ -1538,7 +1539,7 @@ function WaterMeasurements({globalResetKey,visible}) {
                 onBlur:()=>setHardnessEdit(null)
             }));
         }
-        return h('label', {key}, label, h('input', {type:'text', disabled:!ready || busy, value:drafts[sheet]?.[key] ?? '',
+        return h('label', {key}, label, h('input', {type:'text', inputMode:textKeyboard?'text':'decimal', disabled:!ready || busy, value:drafts[sheet]?.[key] ?? '',
             onChange:event => {
                 const value = event.target.value;
                 setMessage('');
@@ -1552,6 +1553,7 @@ function WaterMeasurements({globalResetKey,visible}) {
     const ro = [ph,conductivity,hardness,'Retentátum vezetőképessége','Csatornára menő','Permeátum','Hőmérséklet'];
     return h('section', {className:'water-sheet', 'aria-label':'Vízüzem', onKeyDown:event => moveFieldFocus(event, ".water-fields input")},
         h('h1',null,'Vízüzem'),
+        h('div',{className:'water-controls',style:{marginBottom:'0.5rem'}},h('button',{type:'button','aria-pressed':textKeyboard,onClick:()=>setTextKeyboard(v=>!v)},textKeyboard?'123 – Számbillentyűzet':'ABC – Betűbillentyűzet'),h('span',{className:'water-note'},textKeyboard?'Betűbevitel (X, Reg)':'Számbevitel, tizedesvesszővel')),
         copied && h('div',{className:'water-copy-toast',role:'status'},'Másolás kész'),
         waterPhoto?.error && h('p',{role:'alert'},'A mérőlap linkje hiányos vagy hibás. Nyisd meg a teljes linket.'),
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
