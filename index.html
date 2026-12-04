@@ -3736,7 +3736,6 @@ function LoadingLogModal({ isDark, title, onDismiss, children }) {
 function TruckLoadingCalc({ globalResetKey, isDark }) {
     const [viewMode, setViewMode] = (0, react_1.useState)('calculator');
     const [logModal, setLogModal] = (0, react_1.useState)(null);
-    const [showSecondTruck, setShowSecondTruck] = field('layout','showSecondTruck',false);
     const [truck1Mode, setTruck1Mode] = field('layout','truck1Mode','normal');
     const [truck2Mode, setTruck2Mode] = field('layout','truck2Mode','normal');
     const [records, setRecords] = (0, react_1.useState)([]);
@@ -3811,23 +3810,12 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                     react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…"),
                     react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")),
                 react_1.default.createElement("div", { className: `mb-3 text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\uD83D\uDCF1 T\u00F6bb rekesz eset\u00E9n ford\u00EDtsd v\u00EDzszintes helyzetbe a telefont."),
-                react_1.default.createElement("div", { className: `mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border p-3 sm:p-4 ${panelClass}` },
-                    react_1.default.createElement("div", { className: "min-w-0" },
-                        react_1.default.createElement("div", { className: "text-sm font-bold" }, "Kamionok száma"),
-                        react_1.default.createElement("div", { className: `mt-1 text-xs ${mutedText}` }, showSecondTruck ? "Két külön kamion töltési adatai" : "Egy kamion – egyszerű nézet")),
-                    react_1.default.createElement("div", { role: "group", "aria-label": "Kamionok számának kiválasztása", className: `grid grid-cols-2 gap-1 rounded-[12px] p-1 ${softBg}` },
-                        [1, 2].map((number) => react_1.default.createElement("button", {
-                            key: number, type: "button", onClick: () => setShowSecondTruck(number === 2),
-                            "aria-pressed": showSecondTruck === (number === 2),
-                            className: `min-h-[44px] min-w-[82px] rounded-[9px] px-3 text-sm font-bold transition-colors ${showSecondTruck === (number === 2) ? (isDark ? 'bg-[#5865d8] text-white' : 'bg-white text-[#343e90] shadow-sm') : (isDark ? 'text-[#c3c7ee]' : 'text-[#5865d8]')}`
-                        }, number === 1 ? "1 kamion" : "2 kamion")))),
-                react_1.default.createElement("div", { className: `grid grid-cols-1 items-start gap-5 ${showSecondTruck ? 'min-[820px]:grid-cols-2 min-[820px]:gap-4' : ''}` },
+                react_1.default.createElement("div", { className: "grid grid-cols-1 items-start gap-5 min-[820px]:grid-cols-2 min-[820px]:gap-4" },
                     [1, 2].map((truckNum) => {
                         const mode = truckNum === 1 ? truck1Mode : truck2Mode;
                         const setMode = truckNum === 1 ? setTruck1Mode : setTruck2Mode;
                         const denat = mode === 'denat';
-                        const visible = truckNum === 1 || showSecondTruck;
-                        return react_1.default.createElement("div", { key: truckNum, className: visible ? "min-w-0 space-y-3" : "hidden", "aria-hidden": !visible },
+                        return react_1.default.createElement("div", { key: truckNum, className: "min-w-0 space-y-3" },
                             react_1.default.createElement("div", { className: `rounded-[16px] border p-3 ${panelClass}` },
                                 react_1.default.createElement("div", { className: "mb-2 text-sm font-bold" }, `${truckNum}. kamion · Töltés típusa`),
                                 react_1.default.createElement("div", { role: "group", "aria-label": `${truckNum}. kamion töltési módja`, className: `grid grid-cols-2 gap-1 rounded-xl p-1 ${softBg}` },
