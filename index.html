@@ -1930,30 +1930,51 @@ function RecipeText({ label }) {
                 ? react_1.default.createElement("span", { key: index, className: "font-bold text-[#dc2626]" }, part)
                 : react_1.default.createElement(react_1.default.Fragment, { key: index }, part)));
 }
-function RecipePicker({ value, onChange, inputBg, isDark, idPrefix }) {
-    const [open, setOpen] = (0, react_1.useState)(false);
-    const selectedIndex = Math.max(0, RECIPE_ORDER.indexOf(value));
-    const choose = (id) => { onChange(id); setOpen(false); };
-    const onKey = (e) => {
-        if (e.key === 'Escape') { setOpen(false); return; }
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            const next = (selectedIndex + (e.key === 'ArrowDown' ? 1 : -1) + RECIPE_ORDER.length) % RECIPE_ORDER.length;
-            choose(RECIPE_ORDER[next]);
+function RecipePicker({value, options, open, setOpen, onChange, inputBg, isDark, idPrefix, truckNum}) {
+    const h = react_1.default.createElement;
+    const dialog = react_1.useRef(null);
+    react_1.useLayoutEffect(() => {
+        if (!open) return;
+        const sheet = dialog.current;
+        const panel = sheet.closest('[data-denat-panel]');
+        function position() {
+            const rect = panel.getBoundingClientRect();
+            const x = (Math.max(0,rect.left) + Math.min(innerWidth,rect.right)) / 2;
+            const y = (Math.max(0,rect.top) + Math.min(innerHeight,rect.bottom)) / 2;
+            sheet.style.width = Math.min(430, rect.width - 16, innerWidth - 16) + 'px';
+            sheet.style.left = Math.max(8,Math.min(x - sheet.offsetWidth / 2, innerWidth - sheet.offsetWidth - 8)) + 'px';
+            sheet.style.top = Math.max(8,Math.min(y - sheet.offsetHeight / 2, innerHeight - sheet.offsetHeight - 8)) + 'px';
         }
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!open); }
-    };
-    return react_1.default.createElement("div", { className: "relative mt-1.5", onBlur: (e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-    } },
-        react_1.default.createElement("button", { id: `${idPrefix}-product`, type: "button", "aria-haspopup": "listbox", "aria-expanded": open, "aria-controls": `${idPrefix}-product-options`, onKeyDown: onKey,
-            onClick: () => setOpen(!open), className: `flex min-h-[45px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
-            react_1.default.createElement("span", { className: "min-w-0" }, react_1.default.createElement(RecipeText, { label: truckTables_1.DENAT_RECIPES[value].optionLabel })),
-            react_1.default.createElement("span", { className: "shrink-0", "aria-hidden": true }, open ? "⌃" : "⌄")),
-        open && react_1.default.createElement("div", { id: `${idPrefix}-product-options`, role: "listbox", "aria-label": "Termék / receptúra", className: `absolute left-0 right-0 z-[90] mt-1 max-h-[300px] overflow-y-auto rounded-xl border p-1 shadow-xl ${isDark ? 'border-[#484958] bg-[#24252e]' : 'border-[#d5d9e8] bg-white'}` },
-            RECIPE_ORDER.map((id) => react_1.default.createElement("button", { key: id, type: "button", role: "option", "aria-selected": id === value, onClick: () => choose(id),
-                className: `block w-full rounded-lg px-3 py-2.5 text-left text-sm leading-relaxed ${id === value ? (isDark ? 'bg-[#373f7c]' : 'bg-[#e9edff]') : (isDark ? 'hover:bg-[#363744]' : 'hover:bg-[#f3f5fb]')}` },
-                react_1.default.createElement(RecipeText, { label: truckTables_1.DENAT_RECIPES[id].optionLabel })))));
+        sheet.showModal();
+        position();
+        sheet.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+        window.addEventListener('resize',position);
+        window.addEventListener('scroll',position,true);
+        return () => {
+            window.removeEventListener('resize',position);
+            window.removeEventListener('scroll',position,true);
+            sheet.close();
+        };
+    },[open]);
+    function move(event) {
+        if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+        const buttons = Array.from(dialog.current.querySelectorAll('[aria-pressed]'));
+        const i = buttons.indexOf(event.target);
+        if (i < 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        buttons[(i + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+    }
+    return h(react_1.default.Fragment,null,
+        h("button",{id:idPrefix+"-product",type:"button","aria-haspopup":"dialog",onClick:()=>setOpen(true),
+            className:"mt-1.5 flex min-h-[45px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium "+inputBg},
+            h(RecipeText,{label:truckTables_1.DENAT_RECIPES[value].optionLabel}),h("span",{"aria-hidden":true},"⌄")),
+        open && h("dialog",{ref:dialog,className:"denat-recipe-sheet"+(isDark?" dark-sheet":""),"aria-labelledby":idPrefix+"-recipe-title",onKeyDown:move,
+            onCancel:e=>{e.preventDefault();setOpen(false);}},
+            h("h3",{id:idPrefix+"-recipe-title"},truckNum+". kamion · Termék / receptúra"),
+            options.map(id=>h("button",{key:id,type:"button","aria-pressed":id===value,onClick:()=>{onChange(id);setOpen(false);}},
+                h(RecipeText,{label:truckTables_1.DENAT_RECIPES[id].optionLabel}))),
+            h("button",{type:"button",onClick:()=>setOpen(false)},"Mégse")));
 }
 function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecord, }) {
     const denatSlot = truckNum === 1 ? 'denat' : 'denat2';
@@ -1962,7 +1983,21 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
     const [storedTank, setSourceTank] = field(denatSlot,'sourceTank','');
     const tankNumber = String(storedTank ?? '').trim();
     const sourceTank = truckCalculations_1.sourceTankGrades.has(tankNumber) ? tankNumber : '';
-    const [recipeId, setRecipeId] = field(denatSlot,'recipeId','normal96');
+    const [storedRecipe, setRecipeId] = field(denatSlot,'recipeId','normal96');
+    const [recipeOpen, setRecipeOpen] = react_1.useState(false);
+    function recipesForTank(tank) {
+        const grade = truckCalculations_1.sourceTankGrades.get(tank);
+        return RECIPE_ORDER.filter(id => grade === undefined || truckTables_1.DENAT_RECIPES[id].grade === grade);
+    }
+    const recipeOptions = recipesForTank(sourceTank);
+    const recipeId = recipeOptions.includes(storedRecipe) ? storedRecipe : recipeOptions[0];
+    function selectTank(tank) {
+        setSourceTank(tank);
+        if (!tank) return;
+        const allowed = recipesForTank(tank);
+        if (!allowed.includes(storedRecipe)) setRecipeId(allowed[0]);
+        setRecipeOpen(true);
+    }
     const [count, setCount] = field(denatSlot,'count',1);
     const [limitStr, setLimitStr] = field(denatSlot,'limitStr','');
     const [dist, setDist] = field(denatSlot,'dist','all');
@@ -2121,7 +2156,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
     const denatAutoReady = ingEntries.filter((entry) => entry.key !== 'bitrex' || rec.bitrex > 0)
         .every((entry) => entry.actualVal !== null && Number.isFinite(entry.actualVal) && entry.actualVal >= 0);
     const hasTripDetails = /\d/.test(tripNumber) && sourceTank.trim() !== '';
-    const denatAutoSignature = hasTripDetails && denatAutoReady && evaluation.valid && evaluation.sums
+    const denatAutoSignature = !recipeOpen && hasTripDetails && denatAutoReady && evaluation.valid && evaluation.sums
         ? JSON.stringify({ tripNumber, sourceTank, recipeId, count, limitStr, activeDist,
             liters: liters.slice(0, count), actualIngWeights, plannedKg: evaluation.sums.kg })
         : null;
@@ -2205,7 +2240,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
             entered.ingredientsActual.length === 0) return;
         window.KallPlainTxt.downloadRecord(entered);
     };
-    return (react_1.default.createElement("div", { onKeyDown: moveTruckFocus, className: "space-y-4" },
+    return (react_1.default.createElement("div", { "data-denat-panel":truckNum, onKeyDown: moveTruckFocus, className: "space-y-4" },
         react_1.default.createElement("button", { type: "button", onClick: handleManualPdfDownload, className: `w-full min-h-[42px] rounded-xl border px-4 py-2.5 text-sm font-bold cursor-pointer transition-colors ${isDark ? 'border-[#9eacf8]/35 bg-[#2b3049] text-[#e5e7ff]' : 'border-[#5865d8]/25 bg-[#eeeffc] text-[#4551ae]'}` }, "📥 PDF mentés – denaturált kamion"),
         react_1.default.createElement("div", { className: `flex flex-wrap items-center justify-between gap-4 rounded-[22px] border p-5 shadow-[0_2px_4px_rgba(25,34,71,0.02),0_12px_40px_rgba(25,34,71,0.04)] ${panelClass}` },
             react_1.default.createElement("div", { className: "flex items-center gap-3" },
@@ -2226,13 +2261,13 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement(TankInput, { id: `${idPrefix}-tank`, nextFieldId: `${idPrefix}-product`, value: sourceTank, onSelect: setSourceTank }))))),
+                            react_1.default.createElement(TankInput, { id: `${idPrefix}-tank`, nextFieldId: `${idPrefix}-product`, value: sourceTank, onSelect: selectTank }))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Term\u00E9k / recept\u00FAra",
-                    react_1.default.createElement(RecipePicker, { idPrefix, value: recipeId, onChange: setRecipeId, inputBg, isDark })),
+                    react_1.default.createElement(RecipePicker, { idPrefix, truckNum, value: recipeId, options:recipeOptions, open:recipeOpen, setOpen:setRecipeOpen, onChange:setRecipeId, inputBg, isDark })),
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Rekeszek sz\u00E1ma",
                     react_1.default.createElement("select", { id: `${idPrefix}-count`, value: count, onChange: (e) => setCount(Number(e.target.value)), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
@@ -4323,6 +4358,7 @@ exports.PRODUCT_LISTS = {
 exports.DENAT_RECIPES = {
     normal96: {
         id: 'normal96',
+        grade: 0,
         optionLabel: 'Normál 96,2% · KALLDENFALK02 / KALLDENFALK04 / KALLDENTALK01 · IPA + MEK · Bitrex 35 kg',
         title: 'Normál 96,2% · IPA + MEK',
         tags: 'KALLDENFALK02 · KALLDENFALK04 · KALLDENTALK01',
@@ -4332,6 +4368,7 @@ exports.DENAT_RECIPES = {
     },
     normal99: {
         id: 'normal99',
+        grade: 1,
         optionLabel: 'Normál 99,9% · KALLDENPHALK01 / KALLDENFALK03 · IPA + MEK · Bitrex 35 kg',
         title: 'Normál 99,9% · IPA + MEK',
         tags: 'KALLDENPHALK01 · KALLDENFALK03',
@@ -4341,6 +4378,7 @@ exports.DENAT_RECIPES = {
     },
     onehalf: {
         id: 'onehalf',
+        grade: 1,
         optionLabel: 'Másfélszeres 99,9% · KALLDENPHALK03 · IPA + MEK · Bitrex 50 kg',
         title: 'Másfélszeres 99,9% · IPA + MEK',
         tags: 'KALLDENPHALK03',
@@ -4350,6 +4388,7 @@ exports.DENAT_RECIPES = {
     },
     etac: {
         id: 'etac',
+        grade: 1,
         optionLabel: 'ETAC + N-propanol 99,9% · KALLPDENPHALK03 · Bitrex nélkül',
         title: 'ETAC + N-propanol 99,9%',
         tags: 'KALLPDENPHALK03',
@@ -4359,6 +4398,7 @@ exports.DENAT_RECIPES = {
     },
     german99: {
         id: 'german99',
+        grade: 1,
         optionLabel: '99,9% · KALLPDENPHALK08 · German MEK',
         title: 'ALCO-KALL P D German MEK 99,9%',
         tags: 'KALLPDENPHALK08',
@@ -4369,6 +4409,7 @@ exports.DENAT_RECIPES = {
     },
     german96: {
         id: 'german96',
+        grade: 0,
         optionLabel: '96,2% · KALLPDENFALK02 · German MEK',
         title: 'ALCO-KALL P D German MEK Normal 96,2%',
         tags: 'KALLPDENFALK02',
@@ -5759,6 +5800,13 @@ html:not(.kall-theme-dark) body {
 .water-sheet .water-x:active{background:var(--accent);color:white}
 .water-sheet .water-x:disabled{opacity:.5;cursor:default}
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
+dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;border:0;border-radius:20px;background:#fafafa;color:#172033;box-shadow:0 12px 48px #0005;text-align:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.denat-recipe-sheet::backdrop{background:#0005}
+.denat-recipe-sheet.dark-sheet{background:#26262b;color:#f5f5f7}
+.denat-recipe-sheet h3{padding:14px;font-weight:650}
+.denat-recipe-sheet button{display:block;width:100%;min-height:44px;padding:10px 16px;border-top:1px solid #8885;font-size:14px;cursor:pointer}
+.denat-recipe-sheet button[aria-pressed=true]{background:#7089ef26;font-weight:650}
+.denat-recipe-sheet button:focus-visible{outline:2px solid #758bdf;outline-offset:-3px}
 .water-sheet .water-copy-dialog{position:fixed;inset:0;margin:auto;width:min(19rem,calc(100vw - 2rem));height:fit-content;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 12px 48px #0004;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .water-copy-dialog::backdrop{background:#0005}
 .water-sheet .water-copy-dialog h2{margin:0;padding:20px 20px 0;font-size:1.1rem;font-weight:650}
