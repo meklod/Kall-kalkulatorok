@@ -1260,7 +1260,7 @@ function waterFields(fields, day) {
 }
 const waterDateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'});
 function waterToday() { return waterDateFormat.format(new Date()); }
-function WaterMeasurements({globalResetKey,visible}) {
+function WaterMeasurements({globalResetKey,visible,isDark}) {
     const h = react_1.default.createElement;
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
     const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
@@ -1296,11 +1296,14 @@ function WaterMeasurements({globalResetKey,visible}) {
     const copyTimer = react_1.useRef(null);
     react_1.useEffect(()=>()=>clearTimeout(copyTimer.current),[]);
     const [savedSheets,setSavedSheets] = react_1.useState([]);
+    const [savedModal,setSavedModal] = react_1.useState(false);
+    const [listLoading,setListLoading] = react_1.useState(false);
     const [listError,setListError] = react_1.useState(false);
     const resetGeneration = react_1.useRef(0);
     const listRequest = react_1.useRef(0);
     async function refreshList() {
         const request = ++listRequest.current;
+        setListLoading(true);
         try {
             const result = await api({op:'waterList'});
             if(request === listRequest.current) {
@@ -1308,8 +1311,9 @@ function WaterMeasurements({globalResetKey,visible}) {
                 setListError(false);
             }
         } catch {if(request === listRequest.current) setListError(true);}
+        finally {if(request === listRequest.current) setListLoading(false);}
     }
-    react_1.useEffect(()=>{if(visible) refreshList();},[visible]);
+    react_1.useEffect(()=>{if(visible) refreshList();else setSavedModal(false);},[visible]);
     react_1.useEffect(()=>{
         if (!globalResetKey) return;
         resetGeneration.current++;
@@ -1580,9 +1584,24 @@ function WaterMeasurements({globalResetKey,visible}) {
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
         h('div',{className:'water-controls water-pickers'},h('div',{role:'group','aria-label':'Műszak'},
             ...[['day','Nappal'],['night','Éjszaka']].map(([id,name])=>h('button',{key:id,type:'button','aria-pressed':shift===id,disabled:busy,onClick:()=>selectShift(id)},name))),
-            h('label',null,'Mentett mérőlapok',h('select',{value:openedDate && savedSheets.includes(sheet)?sheet:'',disabled:busy,onFocus:refreshList,onChange:e=>loadSharedSheet(e.target.value)},
-                h('option',{value:''},busy==='load'?'Betöltés…':listError?'Lista frissítése szükséges':savedSheets.length?'Válassz dátumot és műszakot':'Nincs mentett mérőlap'),
-                savedSheets.map(id=>h('option',{key:id,value:id},id.split('/')[0]+' · '+(id.endsWith('/day')?'Nappal':'Éjszaka')))))),
+            h('button',{type:'button',className:'water-saved-open',disabled:!!busy,'aria-haspopup':'dialog',onClick:()=>{setSavedModal(true);refreshList();}},
+                h('span',null,busy==='load'?'Betöltés…':'Mentett mérőlapok ('+savedSheets.length+')'),
+                h('span',{'aria-hidden':'true'},'›'))),
+        savedModal && visible && window.ReactDOM.createPortal(
+            h(TruckLoadingCalc_1.LoadingLogModal,{isDark,title:'Mentett mérőlapok',onDismiss:()=>setSavedModal(false)},close=>
+                h('div',{className:'water-saved-list'+(isDark?' water-saved-list-dark':'')},
+                    listError && h('p',{role:'alert'},'A lista betöltése sikertelen.'),
+                    listError && h('button',{type:'button',className:'water-saved-retry',onClick:refreshList},'Újrapróbálás'),
+                    listLoading && h('p',{role:'status'},'Mérőlapok betöltése…'),
+                    !listLoading && !listError && !savedSheets.length && h('p',null,'Nincs mentett mérőlap.'),
+                    ...savedSheets.map(id=>{
+                        const [savedDate,savedShift]=id.split('/');
+                        const selected=id===sheet;
+                        return h('button',{key:id,type:'button',className:'water-saved-item',disabled:!!busy,onClick:()=>{close();loadSharedSheet(id);}},
+                            h('span',{className:'water-saved-icon','aria-hidden':'true'},savedShift==='day'?'☀':'☾'),
+                            h('span',{className:'water-saved-info'},h('strong',null,savedDate.split('-').join('.')+'.'),h('small',null,savedShift==='day'?'Nappal · 07:00':'Éjszaka · 19:00')),
+                            h('span',{className:'water-saved-arrow','aria-hidden':'true'},selected?'✓':'›'));
+                    }))),document.body),
         h('div',{className:'water-controls water-actions'},
             h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
             openedDate && h('button',{type:'button',disabled:busy,onClick:()=>openToday(shift)},'Mai mérőlap'),
@@ -1711,7 +1730,7 @@ function App() {
                 react_1.default.createElement(HardnessCalc_1.HardnessCalc, { globalResetKey: globalResetKey, isDark: isDark })),
             react_1.default.createElement("div", { className: activeTopic === 'lugkeveres' ? 'block' : 'hidden' },
                 react_1.default.createElement(LyeMixingCalc_1.LyeMixingCalc, { globalResetKey: globalResetKey, isDark: isDark })),
-            react_1.default.createElement('div', {hidden:activeTopic !== 'vizuzem'}, react_1.default.createElement(WaterMeasurements,{globalResetKey,visible:activeTopic==='vizuzem'})),
+            react_1.default.createElement('div', {hidden:activeTopic !== 'vizuzem'}, react_1.default.createElement(WaterMeasurements,{globalResetKey,visible:activeTopic==='vizuzem',isDark})),
             activeTopic === 'kalibracio' && (react_1.default.createElement("section", { id: "referencia", "aria-labelledby": "referencia-heading" },
                 react_1.default.createElement("div", { className: "mb-6" },
                     react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-[#D62D36]" },
@@ -3664,6 +3683,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TruckLoadingCalc = TruckLoadingCalc;
+exports.LoadingLogModal = LoadingLogModal;
 const react_1 = __importStar(require("react"));
 const DenaturedTruckPanel_1 = require("./DenaturedTruckPanel");
 const SavedLoadingsTable_1 = require("./SavedLoadingsTable");
@@ -5606,6 +5626,16 @@ html:not(.kall-theme-dark) body {
 .water-sheet input,.water-sheet select{width:100%;min-width:0;font-size:1rem;font-weight:500}
 .water-controls,.water-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .water-controls.water-pickers{display:grid;align-items:end}
+.water-controls .water-saved-open{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:44px;background:var(--soft);text-align:left;padding:.6rem .8rem;font-weight:700}
+.water-saved-open span:last-child{font-size:1.45rem;line-height:1;color:var(--muted)}
+.water-saved-list{--saved-line:#e2e8f0;--saved-bg:#fff;--saved-text:#172033;--saved-muted:#64748b;--saved-accent:#4653ad;display:grid;gap:8px;color:var(--saved-text);max-width:640px;margin:auto}
+.water-saved-list-dark{--saved-line:#454751;--saved-bg:#25262e;--saved-text:#f0f0f4;--saved-muted:#bfc1ca;--saved-accent:#a4aefc}
+.water-saved-list p{padding:10px;font-size:.95rem;color:var(--saved-muted)}
+.water-saved-item,.water-saved-retry{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;box-sizing:border-box;border:1px solid var(--saved-line);border-radius:14px;background:var(--saved-bg);color:var(--saved-text);text-align:left;cursor:pointer;touch-action:manipulation}
+.water-saved-item:active{opacity:.7}.water-saved-item:disabled{opacity:.6;cursor:default}
+.water-saved-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:10px;background:var(--saved-line);color:var(--saved-accent);font-size:21px}
+.water-saved-info{display:grid;gap:3px;flex:1;min-width:0}.water-saved-info strong{font-size:1rem;font-weight:700}.water-saved-info small{font-size:.85rem;color:var(--saved-muted)}
+.water-saved-arrow{font-size:1.4rem;color:var(--saved-accent)}
 .water-pickers [role=group]{display:flex;gap:.25rem;padding:3px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
 .water-pickers [role=group] button{flex:1;border:0;min-height:36px}
 .water-controls button{font-weight:700;cursor:pointer}
