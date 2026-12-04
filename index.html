@@ -563,7 +563,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     return row.join('\t');
   }
   function openExport(records, mode) {
-    const bulk = mode === 'selected';
+    const bulk = mode === 'all';
     const archive = mode === 'day';
     const dialog = document.createElement('dialog');
     dialog.className = 'kall-excel-dialog';
@@ -578,17 +578,11 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     guide.className = 'kall-excel-guide';
     add(guide, 'summary', 'Hogyan illesszem be a kamiontöltés Excelbe?');
     const steps = add(guide, 'ol');
-    add(steps, 'li', archive ? 'Válaszd ki a másolni kívánt napot.' : bulk ? 'Jelöld ki a másolandó járatokat, és ellenőrizd a töltések dátumát.' : 'Ellenőrizd a töltés dátumát.');
+    add(steps, 'li', archive ? 'Válaszd ki a másolni kívánt napot.' : bulk ? 'Szükség esetén ellenőrizd a töltések dátumát.' : 'Ellenőrizd a töltés dátumát.');
     add(steps, 'li', 'Ellenőrizd a tartály alapján felismert töltési ágat. Ha a program választást kér, válaszd ki a megfelelő ágat.');
-    add(steps, 'li', archive ? 'Kattints a „Napi töltések másolása” gombra.' : bulk ? 'Kattints a „Kijelöltek másolása” gombra.' : 'Kattints a „Másolás a vágólapra” gombra.');
+    add(steps, 'li', archive ? 'Kattints a „Napi töltések másolása” gombra.' : bulk ? 'Kattints az „Összes másolása” gombra.' : 'Kattints a „Másolás a vágólapra” gombra.');
     add(steps, 'li', 'A kamiontöltés Excel-táblában kattints egyszer az első üres adatsor B oszlopában lévő cellára. Ha például a 86. sor az első üres, a B86 cellát válaszd.');
     add(steps, 'li', 'Nyomj Ctrl+V-t, vagy válaszd a Beillesztés parancsot. A dátum a B, a járatszám a C oszlopba kerül. Több járat egymás alatti sorokba kerül.');
-    let all;
-    if (bulk) {
-      const label = add(dialog,'label');
-      all = add(label,'input'); all.type = 'checkbox';
-      label.append(' Összes kijelölése');
-    }
     let day;
     const byDay = new Map();
     if (archive) {
@@ -607,13 +601,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     const list = add(dialog,'div'); list.className = 'kall-excel-list';
     function makeEntry(record,i) {
       const group = add(list,'fieldset');
-      let check;
-      if (bulk) {
-        const label = add(add(group,'legend'),'label');
-        check = add(label,'input'); check.type = 'checkbox';
-        label.append(' ' + (record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || (i+1)+'. tétel'));
-      }
-      if (!bulk) add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || ''));
+      add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || (bulk ? (i+1)+'. tétel' : '')));
       const date = archive ? null : add(add(group,'label','Töltés dátuma'),'input');
       if (date) { date.type = 'date'; date.value = savedDate(record) || (bulk ? '' : today.format(new Date())); }
       const choices = branches.filter(([col]) => ['I','J'].includes(col) === (record.truckNum === 'denat'));
@@ -633,24 +621,14 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
         select.add(new Option('Válassz töltési ágat',''));
         choices.forEach(([col,name]) => select.add(new Option(name,col)));
       }
-      return {record,check,date,select,branch};
+      return {record,date,select,branch};
     }
     let entries = archive ? [] : records.map(makeEntry);
     const note = add(dialog,'p','Az Excel első üres sorának B cellájába illeszd be.');
     note.setAttribute('role','status');
-    const copy = add(dialog,'button','Másolás a vágólapra');
+    const copy = add(dialog,'button',bulk ? 'Összes másolása' : 'Másolás a vágólapra');
     const close = add(dialog,'button','Bezárás');
     close.onclick = () => dialog.close();
-    if (bulk) {
-      function refresh() {
-        const n = entries.filter(entry => entry.check.checked).length;
-        all.checked = n === entries.length; all.indeterminate = n > 0 && !all.checked;
-        copy.disabled = !n; copy.textContent = 'Kijelöltek másolása (' + n + ')';
-      }
-      all.onchange = () => { entries.forEach(entry => entry.check.checked = all.checked); refresh(); };
-      entries.forEach(entry => entry.check.onchange = refresh);
-      refresh();
-    }
     if (archive) {
       day.onchange = () => {
         list.replaceChildren();
@@ -662,14 +640,14 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
       };
       day.onchange();
     }
-    copy.onclick = async () => {
+    async function copyEntries() {
       const rows = [];
-      for (const {record,check,date,select,branch} of entries) {
-        if (check && !check.checked) continue;
+      dialog.querySelector('textarea')?.remove();
+      for (const {record,date,select,branch} of entries) {
         try { rows.push(excelRow(record,archive ? day.value : date.value,branch ? branch[0] : select.value)); }
         catch (err) {
-          note.textContent = (record.tripNumber || 'Kijelölt töltés') + ' · ' + err.message;
-          (date && !date.value ? date : select || check || date || day).focus();
+          note.textContent = (record.tripNumber || 'Mentett töltés') + ' · ' + err.message;
+          (date && !date.value ? date : select || copy).focus();
           return;
         }
       }
@@ -682,12 +660,14 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
         try { if (document.execCommand('copy')) { note.textContent = success; return; } } catch {}
         note.textContent = 'Másold ki a kijelölt szöveget a mezőből.';
       }
-    };
+    }
+    copy.onclick = copyEntries;
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog); dialog.showModal();
+    if (bulk) void copyEntries();
   }
   window.KallExcelCopy = record => openExport([record],'single');
-  window.KallExcelCopySaved = (records,isArchive) => openExport(records,isArchive ? 'day' : 'selected');
+  window.KallExcelCopySaved = (records,isArchive) => openExport(records,isArchive ? 'day' : 'all');
 })();
 </script>
 <script id="kall-plain-pdf-download">
@@ -3000,7 +2980,7 @@ function SavedLoadingsTable({ records, isDark, isArchive = false, onBack, onDele
                         " t\u00E9tel"))),
             react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                 records.length > 0 && (react_1.default.createElement(react_1.default.Fragment, null,
-                    react_1.default.createElement("button", { type: "button", onClick: () => window.KallExcelCopySaved(records,isArchive), className: "min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, isArchive ? "Másolás dátum szerint…" : "Másolás Excelbe…"),
+                    react_1.default.createElement("button", { type: "button", onClick: () => window.KallExcelCopySaved(records,isArchive), className: "min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, isArchive ? "Másolás dátum szerint…" : "Összes másolása"),
                     react_1.default.createElement("button", { type: "button", onClick: handleExportPdf, className: `min-h-[40px] cursor-pointer rounded-[10px] border px-3 py-2 text-xs font-semibold transition-colors ${lineBorder} ${softBg} ${accentText}` }, "\uD83D\uDCE5 PDF dokumentum (.pdf)"),
                     !isArchive && (!confirmClear ? (react_1.default.createElement("button", { type: "button", onClick: () => setConfirmClear(true), className: `min-h-[40px] cursor-pointer rounded-[10px] border px-3 py-2 text-xs font-semibold transition-colors ${isDark
                             ? 'border-[#67414a] bg-[#442b31] text-[#f9abb2]'
@@ -3946,7 +3926,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
             react_1.default.createElement("div", { className: "block pt-1" },
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
-                    react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…"),
+                    react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Összes másolása"),
                     react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")),
                 react_1.default.createElement("div", { className: `mb-3 text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\uD83D\uDCF1 T\u00F6bb rekesz eset\u00E9n ford\u00EDtsd v\u00EDzszintes helyzetbe a telefont."),
                 react_1.default.createElement("div", { className: "grid grid-cols-1 items-start gap-5 min-[820px]:grid-cols-2 min-[820px]:gap-4" },
