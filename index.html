@@ -1578,9 +1578,9 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 const box=document.createElement('textarea');box.value=text;document.body.appendChild(box);
                 try {box.select();if(!document.execCommand('copy'))throw Error();} finally {box.remove();}
             }
-            setMessage(!block
+            setMessage(h('span',{className:'water-copy-message'},!block
                 ? 'Illeszd be egy Ctrl+V-vel az F'+excelRow+' cellába.'
-                : 'Illeszd be a kijelölt sor '+start+' oszlopától.');
+                : 'Illeszd be a kijelölt sor '+start+' oszlopától.'));
             setCopied(true);
             clearTimeout(copyTimer.current);
             copyTimer.current=setTimeout(()=>setCopied(false),1000);
@@ -5709,6 +5709,7 @@ html:not(.kall-theme-dark) body {
 .water-sheet .water-x{flex:0 0 34px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-size:1rem;font-weight:750;cursor:pointer;padding:0;touch-action:manipulation}
 .water-sheet .water-x:active{background:var(--accent);color:white}
 .water-sheet .water-x:disabled{opacity:.5;cursor:default}
+.water-copy-message{color:#b91c1c}.kall-theme-dark .water-copy-message{color:#fca5a5}
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
 .water-copy-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;padding:.85rem 1.5rem;border-radius:14px;background:#166534;color:#fff;font-size:1.05rem;font-weight:750;box-shadow:0 8px 32px #0004}
 @media(max-width:720px){.water-pickers{grid-template-columns:minmax(0,1fr)}.water-pickers label:last-child{grid-column:1/-1}.water-sheet fieldset,.water-pickers{padding:.65rem .75rem .8rem}}
