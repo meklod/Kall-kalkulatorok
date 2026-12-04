@@ -1332,6 +1332,22 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         if(!sdiOpen) return;
         const dialog=sdiDialog.current;
         const viewport=window.visualViewport;
+        // Freeze the page itself, including iOS Safari's touch scrolling.
+        const root=document.documentElement,body=document.body;
+        const scrollX=window.scrollX,scrollY=window.scrollY;
+        const bodyKeys=['position','top','left','width','overflow','overscrollBehavior'];
+        const rootKeys=['overflow','overscrollBehavior','scrollBehavior'];
+        const snapshot=(el,keys)=>keys.map(key=>[key,el.style[key]]);
+        const bodyBefore=snapshot(body,bodyKeys),rootBefore=snapshot(root,rootKeys);
+        Object.assign(body.style,{position:'fixed',top:-scrollY+'px',left:-scrollX+'px',width:'100%',overflow:'hidden',overscrollBehavior:'none'});
+        Object.assign(root.style,{overflow:'hidden',overscrollBehavior:'none',scrollBehavior:'auto'});
+        function blockSdiScroll(event){
+            // Only allow internal scrolling when the keyboard leaves too little room for the entire dialog.
+            if(dialog.contains(event.target) && dialog.scrollHeight>dialog.clientHeight+1) return;
+            if(event.cancelable) event.preventDefault();
+        }
+        document.addEventListener('touchmove',blockSdiScroll,{capture:true,passive:false});
+        document.addEventListener('wheel',blockSdiScroll,{capture:true,passive:false});
         let frame=0;
         function positionSdi() {
             const width=viewport?.width || window.innerWidth;
@@ -1364,7 +1380,13 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             window.removeEventListener('resize',schedulePosition);
             dialog.removeEventListener('focusin',schedulePosition);
             dialog.removeEventListener('focusout',schedulePosition);
+            document.removeEventListener('touchmove',blockSdiScroll,true);
+            document.removeEventListener('wheel',blockSdiScroll,true);
             if(dialog.open) dialog.close();
+            for(const [key,value] of bodyBefore) body.style[key]=value;
+            for(const [key,value] of rootBefore) if(key!=='scrollBehavior') root.style[key]=value;
+            window.scrollTo(scrollX,scrollY);
+            root.style.scrollBehavior=rootBefore.find(([key])=>key==='scrollBehavior')[1];
         };
     },[sdiOpen]);
     react_1.useEffect(()=>{setSdiEdit(null);},[sheet,visible,globalResetKey]);
@@ -5949,6 +5971,7 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .water-copy-dialog::backdrop{background:#0005}
 .water-sheet .water-sdi-dialog{position:fixed;inset:auto;left:var(--sdi-x,50%);top:var(--sdi-y,50%);transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(21rem,var(--sdi-width,calc(100vw - 24px)));max-width:none;max-height:var(--sdi-height,calc(100dvh - 16px));overflow:auto;padding:.65rem .75rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 12px 48px #0005}
 .water-sdi-dialog::backdrop{background:#0008}
+.water-sheet .water-sdi-dialog{overscroll-behavior:contain}
 .water-sdi-dialog form{display:grid;gap:.45rem;margin:0}
 .water-sdi-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .water-sheet .water-sdi-dialog h2{margin:0;font-size:1.05rem;font-weight:750}
