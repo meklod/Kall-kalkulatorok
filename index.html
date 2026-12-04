@@ -3516,9 +3516,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                 ' ',
                                 (0, truckCalculations_1.formatIntHu)(check.r.hpa))))),
                     react_1.default.createElement("div", { className: `mt-2 rounded-[9px] font-semibold ${compact ? 'px-2 py-2.5 text-[12px]' : 'p-3 text-[12px]'} ${isDark ? 'bg-[#493b2a] text-[#f7d8a2]' : 'bg-[#fff4e3] text-[#805b25]'} ${limited && isSelected ? 'outline-1 outline-[#e6c38b]' : ''}` },
-                        react_1.default.createElement("div", { className: `flex flex-wrap gap-2.5 ${compact
-                                ? 'flex-col min-[1550px]:flex-row min-[1550px]:items-center min-[1550px]:justify-between'
-                                : 'flex-col min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between'}` },
+                        react_1.default.createElement("div", { className: `kall-target-layout ${compact ? 'kall-target-compact' : ''}` },
                             react_1.default.createElement("div", { className: "min-w-0" },
                                 "T\u00F6ltend\u0151:",
                                 ' ',
@@ -3530,15 +3528,13 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                     : !evaluation.feasible && evaluation.ok
                                         ? 'Nincs érvényes elosztás'
                                         : '— L')),
-                            react_1.default.createElement("div", { className: `shrink-0 ${compact
-                                    ? 'w-full min-[1550px]:w-[220px] min-[1550px]:text-right'
-                                    : 'w-full min-[420px]:w-[270px] min-[420px]:text-right'}` },
-                                react_1.default.createElement("div", { className: "flex items-end gap-2" },
-                                    react_1.default.createElement("div", { className: "shrink-0 flex flex-col gap-1" },
+                            react_1.default.createElement("div", { className: "kall-target-controls" },
+                                react_1.default.createElement("div", { className: "kall-target-input-row" },
+                                    react_1.default.createElement("div", { className: "kall-target-timer" },
                                         react_1.default.createElement("button", { type: "button", className: "rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white disabled:opacity-60", id: `t${truckNum}-start-loading-${i}`, onClick: () => { if (visibleTimer && visibleTimer.end > Date.now()) { window.KallPush.cancel(truckNum,i,visibleTimer); setLoadingTimers(prev => { const copy = {...prev}; delete copy[i]; return copy; }); } else { startLoadingTimer(i); } } }, visibleTimer && visibleTimer.end > loadingNow ? "Töltés leállítása" : "Töltés indítása"),
                                         visibleTimer && react_1.default.createElement("span", { role: "status", className: "text-[24px] leading-none font-bold tabular-nums text-center" }, visibleTimer.end > loadingNow ? formatLoadingTime(visibleTimer.end - loadingNow) : "00:00")),
-                                    react_1.default.createElement("div", { className: "min-w-0 flex-1" },
-                                react_1.default.createElement("label", { htmlFor: `t${truckNum}-actual-${i}`, className: `kall-required-label mb-1 block font-semibold ${compact ? 'text-[12px]' : 'text-[12px]'} ${mutedText}` }, "T\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAly"),
+                                    react_1.default.createElement("div", { className: "kall-target-weight" },
+                                react_1.default.createElement("label", { htmlFor: `t${truckNum}-actual-${i}`, className: `kall-target-weight-label kall-required-label mb-1 block font-semibold ${compact ? 'text-[12px]' : 'text-[12px]'} ${mutedText}` }, "T\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAly"),
                                 react_1.default.createElement("div", { className: `flex items-center gap-1 rounded-lg border px-2 transition-colors focus-within:border-[#5865d8] ${isDark
                                         ? 'border-[#ffffff18] bg-[#1e1f28]/90 text-[#f0f0f4]'
                                         : 'border-[#1b1e30]/12 bg-white/90 text-[#1d1d22]'}`, style: awaitingActualWeight ? { borderColor: isDark ? "#b97780" : "#db8b94", backgroundColor: isDark ? "#30272f" : "#fff8f8" } : undefined },
@@ -5677,4 +5673,20 @@ html:not(.kall-theme-dark) body {
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
 .water-copy-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;padding:.85rem 1.5rem;border-radius:14px;background:#166534;color:#fff;font-size:1.05rem;font-weight:750;box-shadow:0 8px 32px #0004}
 @media(max-width:720px){.water-pickers{grid-template-columns:minmax(0,1fr)}.water-pickers label:last-child{grid-column:1/-1}.water-sheet fieldset,.water-pickers{padding:.65rem .75rem .8rem}}
+</style><style id="kall-target-responsive">
+.kall-target-layout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.kall-target-controls{flex:1 1 235px;max-width:100%;min-width:0;text-align:right}
+.kall-target-input-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;min-width:0}
+.kall-target-timer{display:flex;flex-direction:column;gap:4px;flex:0 1 auto;min-width:0;max-width:100%}
+.kall-target-timer button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.kall-target-weight{flex:1 1 115px;min-width:0;max-width:100%}
+.kall-target-weight-label{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.25}
+.kall-target-compact{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.kall-target-compact .kall-target-controls{flex:0 0 auto;width:100%;min-width:0;text-align:left}
+.kall-target-compact .kall-target-input-row{display:flex;flex-direction:column;align-items:stretch}
+.kall-target-compact .kall-target-weight{flex:0 0 auto;width:100%;order:0}
+.kall-target-compact .kall-target-timer{flex:0 0 auto;width:100%;order:1}
+.kall-target-compact .kall-target-timer button{width:100%;min-height:32px}
+.kall-target-compact .kall-target-weight-label{min-height:2.5em}
+.kall-target-weight input{box-sizing:border-box;min-width:0;max-width:100%}
 </style></body></html>
