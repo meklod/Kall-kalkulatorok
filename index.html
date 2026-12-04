@@ -2189,7 +2189,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                                 next[i] = e.target.value;
                                 setLiters(next);
                             }, className: `mt-1.5 block min-h-[45px] w-full rounded-xl border px-3 py-2 text-sm font-semibold tabular-nums focus:border-[#5865d8] focus:outline-none ${inputBg}` })),
-                    react_1.default.createElement("div", { className: `mt-2.5 rounded-[10px] p-3 text-[11px] font-semibold ${softBg} ${accentText}` },
+                    react_1.default.createElement("div", { className: `mt-2.5 rounded-[10px] p-3 text-[11px] font-semibold ${isDark ? 'bg-[#493b2a] text-[#f7d8a2]' : 'bg-[#fff4e3] text-[#805b25]'}` },
                         react_1.default.createElement("div", { className: "flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between" },
                             react_1.default.createElement("div", { className: "min-w-0" },
                                 "T\u00F6ltend\u0151:",
@@ -3512,13 +3512,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                 " \u00F7 6 000) =",
                                 ' ',
                                 (0, truckCalculations_1.formatIntHu)(check.r.hpa))))),
-                    react_1.default.createElement("div", { className: `mt-2 rounded-[9px] font-semibold ${compact ? 'px-2 py-2.5 text-[12px]' : 'p-3 text-[12px]'} ${!evaluation.ok || !evaluation.feasible || limited
-                            ? isDark
-                                ? 'bg-[#493b2a] text-[#f7d8a2]'
-                                : 'bg-[#fff4e3] text-[#805b25]'
-                            : isDark
-                                ? 'bg-[#213c56] text-[#a6d9ff]'
-                                : 'bg-[#e5f3ff] text-[#2464a0]'} ${limited && isSelected ? 'outline-1 outline-[#e6c38b]' : ''}` },
+                    react_1.default.createElement("div", { className: `mt-2 rounded-[9px] font-semibold ${compact ? 'px-2 py-2.5 text-[12px]' : 'p-3 text-[12px]'} ${isDark ? 'bg-[#493b2a] text-[#f7d8a2]' : 'bg-[#fff4e3] text-[#805b25]'} ${limited && isSelected ? 'outline-1 outline-[#e6c38b]' : ''}` },
                         react_1.default.createElement("div", { className: `flex flex-wrap gap-2.5 ${compact
                                 ? 'flex-col min-[1550px]:flex-row min-[1550px]:items-center min-[1550px]:justify-between'
                                 : 'flex-col min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between'}` },
