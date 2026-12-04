@@ -2655,7 +2655,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                 rec.bitrexUnknown
                     ? 'Bitrex: nincs megadva a fotókon (a számítás 0 kg külön hozzáadással dolgozik)'
                     : `Bitrex: ${rec.bitrex} kg (egyszer, a kamionhoz)`),
-            react_1.default.createElement("div", { className: `mt-4 grid gap-3 ${compGridClass}` }, Array.from({ length: count }, (_, i) => {
+            react_1.default.createElement("div", { "data-kall-comp-count": count, className: `kall-landscape-comp-row mt-4 grid gap-3 ${compGridClass}` }, Array.from({ length: count }, (_, i) => {
                 const piece = evaluation.valid ? evaluation.pieces?.[i] : undefined;
                 const isHighlighted = highlightedCompartments.includes(i);
                 return (react_1.default.createElement("div", { key: i, className: `min-w-0 rounded-2xl border p-3.5 shadow-[0_6px_24px_rgba(17,17,17,0.03)] ${panelClass} ${isHighlighted ? 'border-[#5865d8] ring-2 ring-[#8490e3]/20' : ''}` },
@@ -3882,7 +3882,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
-            react_1.default.createElement("div", { className: `mb-4 flex gap-2.5 overflow-x-auto pb-2 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
+            react_1.default.createElement("div", { "data-kall-comp-count": compCount, className: `kall-landscape-comp-row mb-4 flex gap-2.5 overflow-x-auto pb-2 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
                 const compact = compCount >= 3;
                 return react_1.default.createElement("section", { key: i, className: `min-w-0 shrink-0 rounded-[15px] border p-3 max-[850px]:w-[min(76vw,290px)] min-[851px]:w-full ${compCount === 1 ? 'max-[850px]:w-full' : ''} ${panelClass}` },
                     react_1.default.createElement("h3", { className: "mb-2.5 text-[15px] font-bold" }, `${i+1}. rekesz`),
@@ -3928,7 +3928,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         deductOptions.pair.length > 0 && (react_1.default.createElement("optgroup", { label: "K\u00E9t rekeszben marad hely:" }, deductOptions.pair.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))))),
                      null)),
             react_1.default.createElement("div", { className: `mt-[18px] border-t pt-[19px] pb-[13px] text-[13px] font-semibold ${lineBorder}` }, "Töltési eredmények"),
-            react_1.default.createElement("div", { className: `flex gap-2.5 overflow-x-auto pb-3 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
+            react_1.default.createElement("div", { "data-kall-comp-count": compCount, className: `kall-landscape-comp-row flex gap-2.5 overflow-x-auto pb-3 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
                 const check = evaluation.compChecks[i];
                 const isSelected = selectedIndices.includes(i);
                 const part = evaluation.feasible ? evaluation.alloc?.parts?.[i] : undefined;
@@ -4456,7 +4456,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                     react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Összes másolása"),
                      react_1.default.createElement("button", { type: "button", className: `kall-truck-info-open min-h-[40px] rounded-[10px] border px-3 py-2 text-xs font-bold ${panelClass}`, "aria-haspopup":"dialog", onClick: () => openView('help') }, "ⓘ Info")),
 
-                react_1.default.createElement("div", { className: "grid grid-cols-1 items-start gap-5 min-[820px]:grid-cols-2 min-[820px]:gap-4" },
+                react_1.default.createElement("div", { className: "kall-truck-pair grid grid-cols-1 items-start gap-5 min-[820px]:grid-cols-2 min-[820px]:gap-4" },
                     [1, 2].map((truckNum) => {
                         const mode = truckNum === 1 ? truck1Mode : truck2Mode;
                         const setMode = truckNum === 1 ? setTruck1Mode : setTruck2Mode;
@@ -6262,4 +6262,77 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .kall-target-compact .kall-target-timer button{width:100%;min-height:32px}
 .kall-target-compact .kall-target-weight-label{min-height:2.5em}
 .kall-target-weight input{box-sizing:border-box;min-width:0;max-width:100%}
-</style><style id="kall-row-excel-copy-style">.kall-row-excel-copy{display:inline-flex;align-items:center;justify-content:center;min-height:32px;margin-right:6px;padding:5px 9px;border:1px solid #15803d;border-radius:8px;background:#15803d;color:white;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;touch-action:manipulation}.kall-row-excel-copy:hover{background:#166534}.kall-row-excel-copy:focus-visible{outline:2px solid #65a30d;outline-offset:2px}</style></body></html>
+</style><style id="kall-row-excel-copy-style">.kall-row-excel-copy{display:inline-flex;align-items:center;justify-content:center;min-height:32px;margin-right:6px;padding:5px 9px;border:1px solid #15803d;border-radius:8px;background:#15803d;color:white;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;touch-action:manipulation}.kall-row-excel-copy:hover{background:#166534}.kall-row-excel-copy:focus-visible{outline:2px solid #65a30d;outline-offset:2px}</style>
+<style id="kall-landscape-truck-pair-v9">
+/* Only short, touch-screen landscape viewports. No change to desktop or portrait. */
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  #kamiontoltes .kall-truck-pair {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    align-items: start !important;
+    gap: 8px !important;
+  }
+  #kamiontoltes .kall-truck-pair:has(> .kall-truck2-fold[data-expanded="false"]) {
+    grid-template-columns: minmax(0, 1fr) clamp(106px, 16%, 132px) !important;
+  }
+  #kamiontoltes .kall-truck-pair:has(> #kall-truck-content-1 > div:not(.hidden) [data-kall-comp-count]:not([data-kall-comp-count="1"])):has(> .kall-truck2-fold[data-expanded="true"] > #kall-truck-content-2 > div:not(.hidden) [data-kall-comp-count="1"]) {
+    grid-template-columns: minmax(0, 57fr) minmax(0, 43fr) !important;
+  }
+  #kamiontoltes .kall-truck2-toggle {
+    min-height: 44px !important;
+    padding: 8px !important;
+    gap: 4px !important;
+  }
+  #kamiontoltes .kall-truck2-toggle strong { font-size: 13px !important; line-height: 1.25; }
+  #kamiontoltes .kall-truck2-toggle small { font-size: 11px !important; line-height: 1.25; }
+  #kamiontoltes .kall-truck2-chevron { font-size: 20px; flex-shrink: 0; }
+  #kamiontoltes .kall-truck2-fold[data-expanded="false"] .kall-truck2-toggle small { display: none; }
+  #kamiontoltes .kall-truck2-fold[data-expanded="true"] > .kall-truck2-toggle { margin-bottom: 6px; }
+  #kamiontoltes .kall-landscape-comp-row {
+    display: grid !important;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(min(100%, 205px), 1fr) !important;
+    gap: 8px !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding: 2px 2px 8px !important;
+    min-width: 0 !important;
+  }
+  #kamiontoltes .kall-landscape-comp-row[data-kall-comp-count="1"] {
+    grid-auto-columns: minmax(0, 1fr) !important;
+    overflow-x: visible !important;
+  }
+  #kamiontoltes .kall-landscape-comp-row > * {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    scroll-snap-align: start;
+  }
+  #kamiontoltes #kall-truck-content-1, #kamiontoltes #kall-truck-content-2 {
+    container-type: inline-size;
+  }
+  #kamiontoltes :is(#kall-truck-content-1,#kall-truck-content-2) section:has(input[id$="-trip"]) {
+    padding: 10px !important;
+  }
+  #kamiontoltes .kall-target-controls { text-align: left; }
+  #kamiontoltes .kall-target-input-row { align-items: stretch; }
+  #kamiontoltes .kall-target-weight-label { min-height: 0; }
+  #kamiontoltes .kall-target-weight input { font-size: 16px !important; }
+  #kamiontoltes .kall-target-timer button { min-height: 44px !important; }
+  @container (max-width: 285px) {
+    #kamiontoltes section:has(input[id$="-trip"]) .grid:has(input[id$="-trip"]) {
+      grid-template-columns: minmax(0,1fr) !important;
+      gap: 6px !important;
+    }
+    #kamiontoltes .kall-target-input-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    #kamiontoltes .kall-target-weight, #kamiontoltes .kall-target-timer { flex: 0 0 auto; width: 100%; }
+  }
+}
+</style>
+</body></html>
