@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "KALL Kalkulátorok",
+  "short_name": "KALL",
+  "description": "KALL üzemi kalkulátorok",
+  "lang": "hu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111217",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "kall-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
