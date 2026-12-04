@@ -144,6 +144,23 @@ body.kall-login-locked{position:fixed!important;inset:0!important;width:100%!imp
 .kall-login-field svg{width:21px;height:21px;flex-shrink:0;color:#9da3b4}
 .kall-login-field input{width:100%;min-width:0;flex:1;background:transparent;color:#f5f5f7;border:0;padding:13px 0;outline:none!important;font:16px/1.4 inherit;font-size:16px}
 .kall-login-field input::placeholder{color:#858897}
+/* Preserve the dark login field when Safari or another browser autofills the password. */
+.kall-login-screen .kall-login-field input:-webkit-autofill,
+.kall-login-screen .kall-login-field input:-webkit-autofill:hover,
+.kall-login-screen .kall-login-field input:-webkit-autofill:focus,
+.kall-login-screen .kall-login-field input:-webkit-autofill:active{
+  -webkit-box-shadow:0 0 0 1000px #14151d inset!important;
+  box-shadow:0 0 0 1000px #14151d inset!important;
+  -webkit-text-fill-color:#f5f5f7!important;
+  caret-color:#f5f5f7!important;
+  border-radius:0;
+}
+.kall-login-screen .kall-login-field input:autofill{
+  box-shadow:0 0 0 1000px #14151d inset!important;
+  color:#f5f5f7!important;
+  caret-color:#f5f5f7!important;
+}
+.kall-login-screen .kall-login-field input{caret-color:#f5f5f7;font-family:inherit;line-height:1.4}
 .kall-login-reveal{display:grid;place-items:center;flex:0 0 40px;min-height:44px;background:transparent;border:0;cursor:pointer}
 .kall-login-eye-slash{display:none}.kall-login-reveal[aria-pressed=true] .kall-login-eye-slash{display:block}
 .kall-login-submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:18px;border:1px solid #ed5b5c40;border-radius:13px;background:linear-gradient(135deg,#d43d40,#b4232b);color:white;font-size:16px;font-weight:750;cursor:pointer;box-shadow:0 7px 22px #bd282b30}
