@@ -3767,7 +3767,6 @@ function LoadingLogModal({ isDark, title, onDismiss, children }) {
             react_1.default.createElement("div", { className: "kall-loading-modal-content" }, children(close))));
 }
 function TruckLoadingCalc({ globalResetKey, isDark }) {
-    const [viewMode, setViewMode] = (0, react_1.useState)('calculator');
     const [logModal, setLogModal] = (0, react_1.useState)(null);
     const [truck1Mode, setTruck1Mode] = field('layout','truck1Mode','normal');
     const [truck2Mode, setTruck2Mode] = field('layout','truck2Mode','normal');
@@ -3791,16 +3790,15 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
     const handleDeleteRecord=key=>updateLoadings({op:'delete',key});
     const handleClearAll=()=>records.length&&updateLoadings({op:'clear',key:records[0].activeShift});
     const openView = (mode) => {
-        if (mode === 'table' || mode === 'archive') { setLogModal(mode); return; }
-        setViewMode(mode);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (["table","archive","baseTable","denatTable","notes"].includes(mode)) setLogModal(mode);
     };
     const panelClass = isDark
         ? 'border-[#ffffff12] bg-[#1e1f28]/95 text-[#f0f0f4] hover:border-[#9eacf8]/40'
         : 'border-[#1b1e30]/10 bg-white/95 text-[#1d1d22] hover:border-[#5865d8]/40';
     const mutedText = isDark ? 'text-[#a0a1af]' : 'text-[#757784]';
     const softBg = isDark ? 'bg-[#2b3049] text-[#9eacf8]' : 'bg-[#eeeffc] text-[#5865d8]';
-    const isRefSection = viewMode === 'baseTable' || viewMode === 'denatTable' || viewMode === 'notes';
+    const isRefSection = ["baseTable","denatTable","notes"].includes(logModal);
+    const modalTitle = showArchive ? "Archívum" : logModal === "table" ? "Mentett töltések · Műszaknapló" : LAUNCHER_ITEMS.find(item => item.id === logModal)?.title || "";
     return (react_1.default.createElement("section", { id: "kamiontoltes", "aria-labelledby": "kamiontoltes-heading", className: `relative overflow-hidden transition-colors duration-200 ${isDark ? 'bg-[#111217] text-[#f0f0f4]' : 'bg-[#f5f5f7] text-[#1d1d22]'}` },
         react_1.default.createElement("div", { "aria-hidden": "true", className: "pointer-events-none absolute inset-x-0 top-0 h-[740px]", style: {
                 background: isDark
@@ -3817,27 +3815,19 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                         react_1.default.createElement("div", { className: `hidden text-[15px] sm:block ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\u00DCzemi t\u00F6lt\u00E9si kalkul\u00E1tor"))),
                 react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2" },
 
-                    viewMode !== 'calculator' && react_1.default.createElement("button", { type: "button", onClick: () => openView('calculator'), className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold transition-colors sm:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${viewMode !== 'calculator' && !showArchive
-                            ? 'border-[#5865d8] bg-[#5865d8] text-white'
-                            : isDark
-                                ? 'border-[#ffffff12] bg-[#1e1f28]/95 text-[#9eacf8] hover:bg-[#2b3049]'
-                                : 'border-[#1b1e30]/10 bg-white/95 text-[#5865d8] hover:bg-[#eeeffc]'}` }, viewMode !== 'calculator' && !showArchive
-                        ? '← Vissza a számoláshoz'
-                        : `Mentett töltések műszaknapló (${records.length})`),
                     react_1.default.createElement("button", { type: "button", onClick: () => openView('archive'), "aria-pressed": showArchive, className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold transition-colors sm:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${showArchive ? 'border-[#5865d8] bg-[#5865d8] text-white' : panelClass}` }, 'Archívum'))),
             storageError && react_1.default.createElement("p", { role: 'alert', className: `pb-3 text-sm ${mutedText}` }, storageError),
             logModal && window.ReactDOM.createPortal(
-                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: showArchive ? "Archívum" : "Mentett töltések · Műszaknapló", onDismiss: () => setLogModal(null) },
+                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: modalTitle, onDismiss: () => setLogModal(null) },
                     (close) => react_1.default.createElement(react_1.default.Fragment, null,
                         storageError && react_1.default.createElement("p", { role: "alert", className: "mb-3 text-sm" }, storageError),
-                        showArchive ? (archiveRecords
+                        isRefSection ? react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: logModal, isDark, onBack: close })
+                        : showArchive ? (archiveRecords
                             ? react_1.default.createElement(SavedLoadingsTable_1.SavedLoadingsTable, { records: archiveRecords, isDark, isArchive: true, onBack: close })
                             : !storageError && react_1.default.createElement("p", { role: "status", className: `p-4 text-sm ${mutedText}` }, "Archívum betöltése…"))
                             : react_1.default.createElement(SavedLoadingsTable_1.SavedLoadingsTable, { records, isDark, onBack: close, onDeleteRecord: handleDeleteRecord, onClearAll: handleClearAll }))),
                 document.body),
-            isRefSection && (react_1.default.createElement("div", { className: "pt-2 pb-6" },
-                react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: viewMode, isDark: isDark, onBack: () => openView('calculator') }))),
-            react_1.default.createElement("div", { className: viewMode === 'calculator' ? 'block pt-1' : 'hidden' },
+            react_1.default.createElement("div", { className: "block pt-1" },
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
                     react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…"),
