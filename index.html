@@ -1931,7 +1931,9 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
     const denatSlot = truckNum === 1 ? 'denat' : 'denat2';
     const idPrefix = truckNum === 1 ? 'd' : 'd2';
     const [tripNumber, setTripNumber] = field(denatSlot,'tripNumber','');
-    const [sourceTank, setSourceTank] = field(denatSlot,'sourceTank','');
+    const [storedTank, setSourceTank] = field(denatSlot,'sourceTank','');
+    const tankNumber = String(storedTank ?? '').trim();
+    const sourceTank = truckCalculations_1.sourceTankGrades.has(tankNumber) ? tankNumber : '';
     const [recipeId, setRecipeId] = field(denatSlot,'recipeId','normal96');
     const [count, setCount] = field(denatSlot,'count',1);
     const [limitStr, setLimitStr] = field(denatSlot,'limitStr','');
@@ -2196,7 +2198,10 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement("input", { id: `${idPrefix}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))))),
+                            react_1.default.createElement("select", { id: `${idPrefix}-tank`, value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" },
+                                react_1.default.createElement("option", { value: "" }, "Válassz tartályt"),
+                                Array.from(truckCalculations_1.sourceTankGrades.keys(), number =>
+                                    react_1.default.createElement("option", { key: number, value: number }, number === "604" ? "604 – Technikai alkohol" : number))))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
@@ -3171,7 +3176,9 @@ const react_1 = __importStar(require("react"));
 const truckCalculations_1 = require("../utils/truckCalculations");
 function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord, }) {
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
-    const [sourceTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
+    const [storedTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
+    const tankNumber = String(storedTank ?? '').trim();
+    const sourceTank = truckCalculations_1.sourceTankGrades.has(tankNumber) ? tankNumber : '';
     // Estimated loading duration: calibrated by planned compartment kg; 603 retains its separate fixed time.
     const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
     const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
@@ -3197,7 +3204,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
         if (durationMs === undefined) {
             const kg = evaluation.ok && evaluation.feasible ? evaluation.alloc.parts[i]?.kg : null;
             if (!Number.isFinite(kg) || kg <= 0) { window.alert("Adj meg érvényes, pozitív töltendő tömeget ehhez a rekeszhez!"); return; }
-            durationMs = Math.max(1, Math.round(tank === "609" ? kg * 499 / 7000 : tank === "102" ? kg * 303 / 3820 : kg * 1651 / 24000)) * 1000;
+            durationMs = Math.max(1, Math.round(tank === "609" ? kg * 499 / 7000 : (tank === "102" || tank === "604") ? kg * 303 / 3820 : kg * 1651 / 24000)) * 1000;
         }
         const now = Date.now();
         setLoadingNow(now);
@@ -3213,7 +3220,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const liters = (0, react_1.useMemo)(()=>storedLiters.every(v=>v==='0') ? storedLiters.map(()=> '') : storedLiters,[storedLiters]);
     const [actualLoadedWeights, setActualLoadedWeights] = field('truck'+truckNum,'actualLoadedWeights',['', '', '', '']);
     const [storedGrade, setGrade] = field('truck'+truckNum,'grade',0);
-    const gradeForTank = (tank) => new Map([["101", 0], ["102", 1], ["609", 1], ["603", 0]]).get(tank.trim());
+    const gradeForTank = (tank) => truckCalculations_1.sourceTankGrades.get(tank);
     const lockedGrade = gradeForTank(sourceTank);
     const grade = lockedGrade ?? storedGrade;
     const [savedNotice, setSavedNotice] = (0, react_1.useState)('idle');
@@ -3443,7 +3450,10 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                             react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border border-transparent px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                react_1.default.createElement("input", { id: `t${truckNum}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => { const nextTank = e.target.value; setSourceTank(nextTank); const tankGrade = gradeForTank(nextTank); if (tankGrade !== undefined) setGrade(tankGrade); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" })))))),
+                                react_1.default.createElement("select", { id: `t${truckNum}-tank`, value: sourceTank, onChange: (e) => { const nextTank = e.target.value; setSourceTank(nextTank); const tankGrade = gradeForTank(nextTank); if (tankGrade !== undefined) setGrade(tankGrade); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" },
+                                react_1.default.createElement("option", { value: "" }, "Válassz tartályt"),
+                                Array.from(truckCalculations_1.sourceTankGrades.keys(), number =>
+                                    react_1.default.createElement("option", { key: number, value: number }, number === "604" ? "604 – Technikai alkohol" : number)))))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
@@ -4933,6 +4943,7 @@ function calculateLyeMixing(concRaw, levelRaw, targetRaw) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.formatIntHu = formatIntHu;
+exports.sourceTankGrades = new Map([["101", 0], ["102", 1], ["603", 0], ["609", 1], ["604", 1]]);
 exports.calculateAlcohol = calculateAlcohol;
 exports.selectionLabel = selectionLabel;
 exports.chosenIndices = chosenIndices;
