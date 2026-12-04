@@ -507,6 +507,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
 <style>
 .kall-excel-dialog{box-sizing:border-box;width:min(94vw,510px);max-height:88vh;margin:auto;padding:18px;background:#20212a;color:white;border:1px solid #777;border-radius:16px;overflow:auto}
 #kall-copy-status{position:fixed;z-index:2147483647;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 18px;border-radius:10px;background:#166534;color:white;font-weight:700;text-align:center;box-shadow:0 3px 16px #0004;pointer-events:none}
+#kall-copy-status[role=alert]{background:#991b1b}
 .kall-excel-dialog::backdrop{background:#0009}
 .kall-excel-guide{margin:8px 0;padding:8px 10px;border:1px solid #737682;border-radius:8px}
 .kall-excel-guide summary{cursor:pointer;font-weight:600;color:#ff969f}
@@ -563,19 +564,70 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     }
     return row.join('\t');
   }
-  function showCopySuccess(dialog, count) {
-    dialog.close();
+  function copyHost() {
+    const dialogs = document.querySelectorAll('dialog[open]');
+    return dialogs[dialogs.length - 1] || document.body;
+  }
+  function showCopyStatus(message, failed = false) {
     document.getElementById('kall-copy-status')?.remove();
     const status = document.createElement('div');
     status.id = 'kall-copy-status';
-    status.setAttribute('role','status');
-    const dialogs = document.querySelectorAll('dialog[open]');
-    (dialogs[dialogs.length - 1] || document.body).append(status);
-    status.textContent = 'Másolva! ' + count + ' töltés a vágólapon.';
-    setTimeout(() => status.remove(), 4000);
+    status.setAttribute('role', failed ? 'alert' : 'status');
+    copyHost().append(status);
+    status.textContent = message;
+    setTimeout(() => status.remove(), 10000);
+  }
+  function copySuccess(count) {
+    showCopyStatus('Másolva! ' + count + ' töltés. A 810 logsheet Kamiontöltési oldalán az első üres adatsor B oszlopába illeszd be.');
+  }
+  function loadingBranch(record) {
+    const choices = branches.filter(([col]) => ['I','J'].includes(col) === (record.truckNum === 'denat'));
+    const tank = String(record.sourceTank ?? '').trim();
+    // Accept full plant IDs and the three-digit tank numbers entered on the form.
+    const match = /^(?:(?:tartály|forrástartály|tank|tk|t)[\s:.-]*)?(\d{3}(?:[\s.-]?\d{3})?)(?:\s*(?:-?es|-?as|-?ös)?\s*tartály)?$/iu.exec(tank);
+    const number = match ? match[1].replace(/\D/g,'') : '';
+    const branch = choices.find(([,name]) => {
+      const id = name.split(' ')[0];
+      return number === id || number === id.slice(-3);
+    });
+    return {choices,tank,branch};
+  }
+  async function copyAll(records) {
+    const rows = [];
+    for (const record of records) {
+      try {
+        const {branch} = loadingBranch(record);
+        rows.push(excelRow(record, savedDate(record), branch?.[0]));
+      } catch (error) {
+        showCopyStatus((record.tripNumber || 'Mentett töltés') + ' · ' + error.message + ' Ellenőrizd a járat adatait a műszaknaplóban.', true);
+        return;
+      }
+    }
+    if (!rows.length) return;
+    const text = rows.join('\r\n');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement('textarea');
+      field.style.cssText = 'position:fixed;left:-10000px;top:0';
+      field.readOnly = true;
+      field.value = text;
+      const previousFocus = document.activeElement;
+      copyHost().append(field);
+      try {
+        field.select();
+        if (!document.execCommand('copy')) throw Error();
+      } catch {
+        showCopyStatus('A másolás sikertelen. Engedélyezd a vágólap használatát, majd próbáld újra.', true);
+        return;
+      } finally {
+        field.remove();
+        previousFocus?.focus();
+      }
+    }
+    copySuccess(rows.length);
   }
   function openExport(records, mode) {
-    const bulk = mode === 'all';
     const archive = mode === 'day';
     const dialog = document.createElement('dialog');
     dialog.className = 'kall-excel-dialog';
@@ -590,9 +642,9 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     guide.className = 'kall-excel-guide';
     add(guide, 'summary', 'Hogyan illesszem be a kamiontöltés Excelbe?');
     const steps = add(guide, 'ol');
-    add(steps, 'li', archive ? 'Válaszd ki a másolni kívánt napot.' : bulk ? 'Szükség esetén ellenőrizd a töltések dátumát.' : 'Ellenőrizd a töltés dátumát.');
+    add(steps, 'li', archive ? 'Válaszd ki a másolni kívánt napot.' : 'Ellenőrizd a töltés dátumát.');
     add(steps, 'li', 'Ellenőrizd a tartály alapján felismert töltési ágat. Ha a program választást kér, válaszd ki a megfelelő ágat.');
-    add(steps, 'li', archive ? 'Kattints a „Napi töltések másolása” gombra.' : bulk ? 'Kattints az „Összes másolása” gombra.' : 'Kattints a „Másolás a vágólapra” gombra.');
+    add(steps, 'li', archive ? 'Kattints a „Napi töltések másolása” gombra.' : 'Kattints a „Másolás a vágólapra” gombra.');
     add(steps, 'li', 'A kamiontöltés Excel-táblában kattints egyszer az első üres adatsor B oszlopában lévő cellára. Ha például a 86. sor az első üres, a B86 cellát válaszd.');
     add(steps, 'li', 'Nyomj Ctrl+V-t, vagy válaszd a Beillesztés parancsot. A dátum a B, a járatszám a C oszlopba kerül. Több járat egymás alatti sorokba kerül.');
     let day;
@@ -611,20 +663,12 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
       }
     }
     const list = add(dialog,'div'); list.className = 'kall-excel-list';
-    function makeEntry(record,i) {
+    function makeEntry(record) {
       const group = add(list,'fieldset');
-      add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || (bulk ? (i+1)+'. tétel' : '')));
+      add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || ''));
       const date = archive ? null : add(add(group,'label','Töltés dátuma'),'input');
-      if (date) { date.type = 'date'; date.value = savedDate(record) || (bulk ? '' : today.format(new Date())); }
-      const choices = branches.filter(([col]) => ['I','J'].includes(col) === (record.truckNum === 'denat'));
-      const tank = String(record.sourceTank ?? '').trim();
-      // Accept full plant IDs and the three-digit tank numbers entered on the form.
-      const match = /^(?:(?:tartály|forrástartály|tank|tk|t)[\s:.-]*)?(\d{3}(?:[\s.-]?\d{3})?)(?:\s*(?:-?es|-?as|-?ös)?\s*tartály)?$/iu.exec(tank);
-      const number = match ? match[1].replace(/\D/g,'') : '';
-      const branch = choices.find(([,name]) => {
-        const id = name.split(' ')[0];
-        return number === id || number === id.slice(-3);
-      });
+      if (date) { date.type = 'date'; date.value = savedDate(record) || today.format(new Date()); }
+      const {choices,tank,branch} = loadingBranch(record);
       let select = null;
       if (branch) {
         add(group,'p','Töltési ág: ' + branch[1]);
@@ -638,7 +682,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     let entries = archive ? [] : records.map(makeEntry);
     const note = add(dialog,'p','Az Excel első üres sorának B cellájába illeszd be.');
     note.setAttribute('role','status');
-    const copy = add(dialog,'button',bulk ? 'Összes másolása' : 'Másolás a vágólapra');
+    const copy = add(dialog,'button','Másolás a vágólapra');
     const close = add(dialog,'button','Bezárás');
     close.onclick = () => dialog.close();
     if (archive) {
@@ -668,19 +712,18 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
       catch {
         const field = dialog.querySelector('textarea') || add(dialog,'textarea');
         field.value = text; field.select();
-        try { if (document.execCommand('copy')) { showCopySuccess(dialog, rows.length); return; } } catch {}
+        try { if (document.execCommand('copy')) { dialog.close(); copySuccess(rows.length); return; } } catch {}
         note.textContent = 'Másold ki a kijelölt szöveget a mezőből.';
         return;
       }
-      showCopySuccess(dialog, rows.length);
+      dialog.close(); copySuccess(rows.length);
     }
     copy.onclick = copyEntries;
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog); dialog.showModal();
-    if (bulk) void copyEntries();
   }
   window.KallExcelCopy = record => openExport([record],'single');
-  window.KallExcelCopySaved = (records,isArchive) => openExport(records,isArchive ? 'day' : 'all');
+  window.KallExcelCopySaved = (records,isArchive) => isArchive ? openExport(records,'day') : copyAll(records);
 })();
 </script>
 <script id="kall-plain-pdf-download">
