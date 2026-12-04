@@ -3123,7 +3123,7 @@ const truckCalculations_1 = require("../utils/truckCalculations");
 function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord, }) {
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
     const [sourceTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
-    // Estimated loading duration: calibrated by planned compartment kg; 603/609 keep their separate fixed times.
+    // Estimated loading duration: calibrated by planned compartment kg; 603 retains its separate fixed time.
     const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
     const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
         try { const saved = JSON.parse(localStorage.getItem(loadingTimerKey) || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
@@ -3143,12 +3143,12 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const startLoadingTimer = (i) => {
         const tank = sourceTank.trim();
         if (!tank) { window.alert("Add meg a forrástartályt!"); return; }
-        const fixedDurationMs = new Map([["609", 26 * 60000], ["603", 32 * 60000]]).get(tank);
+        const fixedDurationMs = tank === "603" ? 32 * 60000 : undefined;
         let durationMs = fixedDurationMs;
         if (durationMs === undefined) {
             const kg = evaluation.ok && evaluation.feasible ? evaluation.alloc.parts[i]?.kg : null;
             if (!Number.isFinite(kg) || kg <= 0) { window.alert("Adj meg érvényes, pozitív töltendő tömeget ehhez a rekeszhez!"); return; }
-            durationMs = Math.max(1, Math.round(tank === "102" ? kg * 303 / 3820 : kg * 1651 / 24000)) * 1000;
+            durationMs = Math.max(1, Math.round(tank === "609" ? kg * 499 / 7000 : tank === "102" ? kg * 303 / 3820 : kg * 1651 / 24000)) * 1000;
         }
         const now = Date.now();
         setLoadingNow(now);
