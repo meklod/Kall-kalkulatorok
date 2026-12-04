@@ -1844,8 +1844,32 @@ function App() {
 }
 
 },
+"components/TankPicker":function(require,module,exports){
+const React = require("react");
+const {sourceTankGrades} = require("../utils/truckCalculations");
+const h = React.createElement;
+exports.TankPicker = function TankPicker({id, value, onSelect, isDark}) {
+    const dialog = React.useRef(null);
+    const choose = number => {
+        onSelect(number);
+        dialog.current.close();
+    };
+    return h(React.Fragment, null,
+        h("button", {id, type:"button", className:"kall-tank-trigger", "aria-haspopup":"dialog",
+            onClick:()=>dialog.current.showModal()}, value || "Válassz tartályt", h("span",{"aria-hidden":true},"⌄")),
+        h("dialog", {ref:dialog, className:"kall-tank-sheet" + (isDark ? " dark-sheet" : ""), "aria-labelledby":id+"-title",
+            onClick:event=>{if(event.target===dialog.current) dialog.current.close();}},
+            h("div", {className:"kall-tank-options"},
+                h("h3",{id:id+"-title"},"Tartály kiválasztása"),
+                Array.from(sourceTankGrades.keys(), number=>h("button",{key:number,type:"button","aria-pressed":value===number,onClick:()=>choose(number)},
+                    number==="604" ? "604 – Technikai alkohol" : number, value===number && h("span",{"aria-hidden":true},"✓"))),
+                value && h("button",{type:"button",onClick:()=>choose("")},"Kiválasztás törlése")),
+            h("button",{type:"button",className:"kall-tank-cancel",onClick:()=>dialog.current.close()},"Mégse")));
+};
+},
 "components/DenaturedTruckPanel":function(require,module,exports){
 "use strict";
+const {TankPicker} = require("./TankPicker");
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -2198,10 +2222,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement("select", { id: `${idPrefix}-tank`, value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" },
-                                react_1.default.createElement("option", { value: "" }, "Válassz tartályt"),
-                                Array.from(truckCalculations_1.sourceTankGrades.keys(), number =>
-                                    react_1.default.createElement("option", { key: number, value: number }, number === "604" ? "604 – Technikai alkohol" : number))))))),
+                            react_1.default.createElement(TankPicker, { id: `${idPrefix}-tank`, value: sourceTank, isDark, onSelect: setSourceTank }))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
@@ -3137,6 +3158,7 @@ function SavedLoadingsTable({ records, isDark, isArchive = false, onBack, onDele
 },
 "components/SingleTruckCalculator":function(require,module,exports){
 "use strict";
+const {TankPicker} = require("./TankPicker");
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -3450,10 +3472,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                             react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border border-transparent px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                react_1.default.createElement("select", { id: `t${truckNum}-tank`, value: sourceTank, onChange: (e) => { const nextTank = e.target.value; setSourceTank(nextTank); const tankGrade = gradeForTank(nextTank); if (tankGrade !== undefined) setGrade(tankGrade); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" },
-                                react_1.default.createElement("option", { value: "" }, "Válassz tartályt"),
-                                Array.from(truckCalculations_1.sourceTankGrades.keys(), number =>
-                                    react_1.default.createElement("option", { key: number, value: number }, number === "604" ? "604 – Technikai alkohol" : number)))))))),
+                                react_1.default.createElement(TankPicker, { id: `t${truckNum}-tank`, value: sourceTank, isDark, onSelect: number => { setSourceTank(number); const grade = gradeForTank(number); if (grade !== undefined) setGrade(grade); } })))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
@@ -5736,6 +5755,17 @@ html:not(.kall-theme-dark) body {
 .water-sheet .water-x:active{background:var(--accent);color:white}
 .water-sheet .water-x:disabled{opacity:.5;cursor:default}
 .water-note{font-size:.875rem;color:var(--muted);line-height:1.45;margin:.65rem 0}
+.kall-tank-trigger{height:38px;display:flex;align-items:center;justify-content:space-between;width:100%;font-size:14px;font-weight:600;cursor:pointer}
+dialog.kall-tank-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,440px);max-width:100%;max-height:90dvh;padding:8px 10px max(10px,env(safe-area-inset-bottom));border:0;background:transparent;color:#075bb9;text-align:center;--panel:#fafafa;--divider:#d1d1d6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.kall-tank-sheet.dark-sheet{--panel:#28282c;--divider:#48484a;color:#83baff}
+.kall-tank-sheet::backdrop{background:#0006}
+.kall-tank-options,.kall-tank-cancel{border-radius:16px;background:var(--panel);overflow:hidden}
+.kall-tank-sheet h3{margin:0;padding:13px;font-size:15px;font-weight:600;color:#555}
+.kall-tank-sheet.dark-sheet h3{color:#ddd}
+.kall-tank-sheet button{position:relative;width:100%;min-height:44px;color:inherit;cursor:pointer}
+.kall-tank-options button{border-top:1px solid var(--divider)}
+.kall-tank-options button span{position:absolute;right:18px}
+.kall-tank-sheet .kall-tank-cancel{margin-top:8px;font-weight:650}
 .water-sheet .water-copy-dialog{position:fixed;inset:0;margin:auto;width:min(19rem,calc(100vw - 2rem));height:fit-content;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 12px 48px #0004;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .water-copy-dialog::backdrop{background:#0005}
 .water-sheet .water-copy-dialog h2{margin:0;padding:20px 20px 0;font-size:1.1rem;font-weight:650}
