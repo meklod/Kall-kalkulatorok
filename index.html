@@ -1576,13 +1576,7 @@ function App() {
                             : 'border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#94A3B8] hover:bg-[#F1F5F9]'}` },
                         react_1.default.createElement(lucide_react_1.RotateCcw, { className: "h-3.5 w-3.5 text-[#D62D36]", "aria-hidden": "true" }),
                         react_1.default.createElement("span", null, "\u00D6sszes alaphelyzet")),
-                    react_1.default.createElement("button", { type: "button", onClick: () => handleSelectTopic('kalibracio'), "aria-current": activeTopic === 'kalibracio' ? 'page' : undefined, className: `shrink-0 cursor-pointer border-b-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D62D36] sm:text-[13px] ${activeTopic === 'kalibracio'
-                            ? isDark
-                                ? 'border-[#D62D36] text-[#f0f0f4]'
-                                : 'border-[#D62D36] text-[#0F172A]'
-                            : isDark
-                                ? 'border-transparent text-[#a0a1af] hover:text-[#f0f0f4]'
-                                : 'border-transparent text-[#475569] hover:text-[#0F172A]'}` }, "Kalibr\u00E1ci\u00F3"), react_1.default.createElement("button", {type:"button",onClick:kallLogout,className:"shrink-0 cursor-pointer rounded-md border border-[#D62D36] px-2 py-1 text-xs font-semibold whitespace-nowrap text-[#D62D36] sm:text-[13px]"}, "Kijelentkez\u00E9s")))),
+                    react_1.default.createElement("button", {type:"button",onClick:kallLogout,className:"shrink-0 cursor-pointer rounded-md border border-[#D62D36] px-2 py-1 text-xs font-semibold whitespace-nowrap text-[#D62D36] sm:text-[13px]"}, "Kijelentkez\u00E9s")))),
         react_1.default.createElement("main", { id: "top", className: activeTopic === 'kamiontoltes' ? 'pb-16' : 'mx-auto max-w-[1280px] px-5 pt-7 pb-20 sm:px-8 sm:pt-10' },
             react_1.default.createElement("div", { className: activeTopic === 'kamiontoltes' ? 'mx-auto max-w-[1920px] px-4 pt-4 md:hidden' : 'md:hidden' },
                 react_1.default.createElement("nav", { "aria-label": "Mobil kalkul\u00E1tor v\u00E1laszt\u00F3", className: `mb-4 flex items-center gap-5 overflow-x-auto border-b pb-3 text-[13px] font-semibold ${isDark ? 'border-[#ffffff12]' : 'border-[#E2E8F0]'}` }, TOPICS.map((topic) => {
