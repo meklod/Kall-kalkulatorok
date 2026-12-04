@@ -722,7 +722,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog); dialog.showModal();
   }
-  window.KallExcelCopy = record => openExport([record],'single');
+  window.KallExcelCopy = record => copyAll([record]);
   window.KallExcelCopySaved = (records,isArchive) => isArchive ? openExport(records,'day') : copyAll(records);
 })();
 </script>
