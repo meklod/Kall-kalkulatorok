@@ -2484,7 +2484,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                 react_1.default.createElement("div", null,
                     react_1.default.createElement("div", { className: `text-[10px] font-bold tracking-[0.08em] uppercase ${accentText}` }, `${truckNum}. KAMION · DENATURÁLT · 6 RECEPTÚRA`),
                     react_1.default.createElement("h2", { className: "text-xl font-bold tracking-[-0.03em] sm:text-2xl" }, "Denatur\u00E1lt szesz sz\u00E1m\u00EDt\u00E1sa"),
-                    react_1.default.createElement("p", { className: `mt-0.5 text-xs ${mutedText}` }, "Az értékek a feltöltött üzemi táblázatokon alapulnak."))),
+                     null)),
             null),
         react_1.default.createElement("div", { className: `rounded-[22px] border p-5 shadow-[0_2px_4px_rgba(25,34,71,0.02),0_12px_40px_rgba(25,34,71,0.04)] text-xs leading-relaxed ${panelClass}` },
             react_1.default.createElement("div", { className: "mb-4 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between" },
@@ -2635,9 +2635,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                             react_1.default.createElement("b", { className: `tabular-nums ${accentText}` },
                                 formatKgDec(totalIngActualKg),
                                 " kg")))))),
-            react_1.default.createElement("p", { className: `my-3.5 rounded-xl px-3.5 py-3 text-[11px] leading-[1.7] ${isDark ? 'bg-[#252630] text-[#a0a1af]' : 'bg-[#f5f5f7] text-[#757784]'}` }, evaluation.valid
-                ? evaluation.statusMsg
-                : 'A fotókon nyomtatott táblázati sorok elsőbbséget élveznek; a nem táblázati literértékek számított becslések. A Bitrex kamiononként egyszer számít.'))));
+            evaluation.valid && react_1.default.createElement("p", { className: `my-3.5 rounded-xl px-3.5 py-3 text-[11px] leading-[1.7] ${isDark ? 'bg-[#252630] text-[#a0a1af]' : 'bg-[#f5f5f7] text-[#757784]'}` }, evaluation.statusMsg))));
 }
 
 },
@@ -3737,7 +3735,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                             truckNum,
                             ". kamion"),
                         react_1.default.createElement("h2", { className: "text-[19px] leading-[1.2] font-bold tracking-[-0.035em]" }, "T\u00F6lt\u00E9si adatok"),
-                        react_1.default.createElement("p", { className: `mt-1 text-[11px] ${mutedText}` }, "Csak a sz\u00FCks\u00E9ges be\u00E1ll\u00EDt\u00E1sok.")),
+                         null),
                     react_1.default.createElement("div", { className: "grid w-full grid-cols-1 gap-2.5 sm:flex sm:min-w-[240px] sm:flex-1 sm:flex-wrap sm:items-end" },
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-trip`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "J\u00E1ratsz\u00E1m"),
@@ -3795,7 +3793,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                             : `Mind a(z) ${compCount} rekesz · arányosan`),
                         react_1.default.createElement("optgroup", { label: "Egy rekeszben marad hely:" }, deductOptions.single.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))),
                         deductOptions.pair.length > 0 && (react_1.default.createElement("optgroup", { label: "K\u00E9t rekeszben marad hely:" }, deductOptions.pair.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))))),
-                    react_1.default.createElement("span", { className: `mt-[7px] block text-[10px] leading-[1.45] ${mutedText}` }, "Egy vagy k\u00E9t kiv\u00E1lasztott rekesz marad r\u00E9szben t\u00F6lt\u00F6tt; a t\u00F6bbi teljes kapacit\u00E1ssal sz\u00E1mol. K\u00E9t rekeszn\u00E9l a fennmarad\u00F3 s\u00FAlyt lehet\u0151s\u00E9g szerint fele-fele ar\u00E1nyban osztjuk el."))),
+                     null)),
             react_1.default.createElement("div", { className: `mt-[18px] border-t pt-[19px] pb-[13px] text-[13px] font-semibold ${lineBorder}` }, "Töltési eredmények"),
             react_1.default.createElement("div", { className: `flex gap-2.5 overflow-x-auto pb-3 min-[851px]:grid min-[851px]:gap-[7px] min-[851px]:overflow-visible min-[851px]:pb-0 ${compGridClass}` }, Array.from({ length: compCount }, (_, i) => {
                 const check = evaluation.compChecks[i];
@@ -4202,7 +4200,7 @@ const LAUNCHER_ITEMS = [
         subtitle: 'Termékek · üzemi szabályok',
     },
 ];
-function LoadingLogModal({ isDark, title, onDismiss, children }) {
+function LoadingLogModal({ isDark, title, onDismiss, children, compact = false }) {
     const dialogRef = (0, react_1.useRef)(null);
     const closeTimer = (0, react_1.useRef)(null);
     const closingRef = (0, react_1.useRef)(false);
@@ -4221,7 +4219,7 @@ function LoadingLogModal({ isDark, title, onDismiss, children }) {
         setClosing(true);
         closeTimer.current = setTimeout(onDismiss, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 280);
     };
-    return react_1.default.createElement("dialog", { ref: dialogRef, className: `kall-loading-modal ${isDark ? "kall-loading-modal-dark" : ""} ${closing ? "kall-loading-modal-closing" : ""}`, "aria-labelledby": "kall-loading-modal-title", onCancel: (e) => { e.preventDefault(); close(); }, onClick: (e) => { if (e.target === e.currentTarget) close(); } },
+    return react_1.default.createElement("dialog", { ref: dialogRef, className: `kall-loading-modal ${compact ? "kall-truck-info-modal" : ""} ${isDark ? "kall-loading-modal-dark" : ""} ${closing ? "kall-loading-modal-closing" : ""}`, "aria-labelledby": "kall-loading-modal-title", onCancel: (e) => { e.preventDefault(); close(); }, onClick: (e) => { if (e.target === e.currentTarget) close(); } },
         react_1.default.createElement("div", { className: "kall-loading-modal-inner" },
             react_1.default.createElement("div", { className: "kall-loading-modal-bar" },
                 react_1.default.createElement("div", { className: "kall-loading-modal-grabber", "aria-hidden": true }),
@@ -4257,7 +4255,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
     };
     const handleClearAll=()=>records.length&&updateLoadings({op:'clear',key:records[0].activeShift});
     const openView = (mode) => {
-        if (["table","archive","baseTable","denatTable","notes"].includes(mode)) setLogModal(mode);
+        if (["table","archive","baseTable","denatTable","notes","help"].includes(mode)) setLogModal(mode);
     };
     const panelClass = isDark
         ? 'border-[#ffffff12] bg-[#1e1f28]/95 text-[#f0f0f4] hover:border-[#9eacf8]/40'
@@ -4265,7 +4263,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
     const mutedText = isDark ? 'text-[#a0a1af]' : 'text-[#757784]';
     const softBg = isDark ? 'bg-[#2b3049] text-[#9eacf8]' : 'bg-[#eeeffc] text-[#5865d8]';
     const isRefSection = ["baseTable","denatTable","notes"].includes(logModal);
-    const modalTitle = showArchive ? "Archívum" : logModal === "table" ? "Mentett töltések · Műszaknapló" : LAUNCHER_ITEMS.find(item => item.id === logModal)?.title || "";
+    const modalTitle = logModal === "help" ? "Kamiontöltés – Információ" : showArchive ? "Archívum" : logModal === "table" ? "Mentett töltések · Műszaknapló" : LAUNCHER_ITEMS.find(item => item.id === logModal)?.title || "";
     return (react_1.default.createElement("section", { id: "kamiontoltes", "aria-labelledby": "kamiontoltes-heading", className: `relative overflow-hidden transition-colors duration-200 ${isDark ? 'bg-[#111217] text-[#f0f0f4]' : 'bg-[#f5f5f7] text-[#1d1d22]'}` },
         react_1.default.createElement("div", { "aria-hidden": "true", className: "pointer-events-none absolute inset-x-0 top-0 h-[740px]", style: {
                 background: isDark
@@ -4286,10 +4284,22 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                     react_1.default.createElement("button", { type: "button", onClick: () => openView('archive'), "aria-pressed": showArchive, className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold transition-colors sm:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${showArchive ? 'border-[#5865d8] bg-[#5865d8] text-white' : panelClass}` }, 'Archívum'))),
             storageError && react_1.default.createElement("p", { role: 'alert', className: `pb-3 text-sm ${mutedText}` }, storageError),
             logModal && window.ReactDOM.createPortal(
-                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: modalTitle, onDismiss: () => setLogModal(null) },
+                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: modalTitle, compact:logModal==="help", onDismiss: () => setLogModal(null) },
                     (close) => react_1.default.createElement(react_1.default.Fragment, null,
                         storageError && react_1.default.createElement("p", { role: "alert", className: "mb-3 text-sm" }, storageError),
-                        isRefSection ? react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: logModal, isDark, onBack: close })
+                        logModal==="help" ? react_1.default.createElement("div",{className:"kall-truck-help-content"},
+                            react_1.default.createElement("h3",null,"Kitöltés és automatikus mentés"),
+                            react_1.default.createElement("p",{className:"kall-required-info"},"Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe."),
+                            react_1.default.createElement("h3",null,"Rekeszek"),
+                            react_1.default.createElement("p",null,"\uD83D\uDCF1 T\u00F6bb rekesz eset\u00E9n ford\u00EDtsd v\u00EDzszintes helyzetbe a telefont."),
+                            react_1.default.createElement("p",null,"Egy vagy k\u00E9t kiv\u00E1lasztott rekesz marad r\u00E9szben t\u00F6lt\u00F6tt; a t\u00F6bbi teljes kapacit\u00E1ssal sz\u00E1mol. K\u00E9t rekeszn\u00E9l a fennmarad\u00F3 s\u00FAlyt lehet\u0151s\u00E9g szerint fele-fele ar\u00E1nyban osztjuk el."),
+                            react_1.default.createElement("h3",null,"Denaturált számítás"),
+                            react_1.default.createElement("p",null,"Az értékek a feltöltött üzemi táblázatokon alapulnak."),
+                            react_1.default.createElement("p",null,'A fotókon nyomtatott táblázati sorok elsőbbséget élveznek; a nem táblázati literértékek számított becslések. A Bitrex kamiononként egyszer számít.'),
+                            react_1.default.createElement("h3",null,"Mentés és ellenőrzés"),
+                            react_1.default.createElement("p",null,(session?"A műszaknapló és az archívum minden gépen közös.":"A letöltött példány ebben a böngészőben ment.")+" A töltési eredmények üzemi ellenőrzést igényelnek."),
+                            react_1.default.createElement("button",{type:"button",className:"kall-truck-help-close",onClick:close},"Bezárás"))
+                        : isRefSection ? react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: logModal, isDark, onBack: close })
                         : showArchive ? (archiveRecords
                             ? react_1.default.createElement(SavedLoadingsTable_1.SavedLoadingsTable, { records: archiveRecords, isDark, isArchive: true, onBack: close })
                             : !storageError && react_1.default.createElement("p", { role: "status", className: `p-4 text-sm ${mutedText}` }, "Archívum betöltése…"))
@@ -4299,8 +4309,8 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
                     react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Összes másolása"),
-                    react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")),
-                react_1.default.createElement("div", { className: `mb-3 text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\uD83D\uDCF1 T\u00F6bb rekesz eset\u00E9n ford\u00EDtsd v\u00EDzszintes helyzetbe a telefont."),
+                     react_1.default.createElement("button", { type: "button", className: `kall-truck-info-open min-h-[40px] rounded-[10px] border px-3 py-2 text-xs font-bold ${panelClass}`, "aria-haspopup":"dialog", onClick: () => openView('help') }, "ⓘ Info")),
+
                 react_1.default.createElement("div", { className: "grid grid-cols-1 items-start gap-5 min-[820px]:grid-cols-2 min-[820px]:gap-4" },
                     [1, 2].map((truckNum) => {
                         const mode = truckNum === 1 ? truck1Mode : truck2Mode;
@@ -4322,7 +4332,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                         react_1.default.createElement("strong", { className: "block truncate text-[13px] font-semibold" }, item.title),
                         react_1.default.createElement("small", { className: `block truncate text-[10px] font-normal ${mutedText}` }, item.subtitle)),
                     react_1.default.createElement("span", { "aria-hidden": "true", className: `ml-auto text-sm font-semibold ${mutedText}` }, "\u2192"))))),
-                react_1.default.createElement("p", { className: `mt-[25px] text-center text-[10px] leading-[1.6] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, (session?"A műszaknapló és az archívum minden gépen közös.":"A letöltött példány ebben a böngészőben ment.")+" A töltési eredmények üzemi ellenőrzést igényelnek.")))));
+                 null))));
 }
 
 },
@@ -5958,6 +5968,14 @@ html:not(.kall-theme-dark) body {
   margin-bottom: 1rem;
 }
 .kall-log-copy:enabled { cursor: pointer; }
+.kall-truck-info-open{flex:0 0 auto;cursor:pointer;white-space:nowrap}
+.kall-loading-modal.kall-truck-info-modal{inset:0;margin:auto;width:min(28rem,calc(100vw - 24px));max-height:var(--kall-modal-height,calc(100dvh - 16px));border-radius:18px}
+.kall-truck-info-modal .kall-loading-modal-inner{max-height:var(--kall-modal-height,calc(100dvh - 16px))}
+.kall-truck-help-content{display:grid;gap:.55rem;font-size:.9rem;line-height:1.45}
+.kall-truck-help-content h3{margin:.35rem 0 0;font-weight:700;font-size:.95rem}
+.kall-truck-help-content p{margin:0}
+.kall-truck-help-close{width:100%;min-height:44px;margin-top:.4rem;border:1px solid #8885;border-radius:10px;font-weight:700;cursor:pointer}
+
 .kall-log-copy:disabled { opacity: .55; }
 #kamiontoltes .kall-shift-log {
   display: block;
