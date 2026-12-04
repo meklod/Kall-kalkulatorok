@@ -1263,7 +1263,6 @@ function waterToday() { return waterDateFormat.format(new Date()); }
 function WaterMeasurements({globalResetKey,visible}) {
     const h = react_1.default.createElement;
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
-    const [textKeyboard, setTextKeyboard] = react_1.useState(false);
     const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
     const [today,setToday] = react_1.useState(waterToday);
     const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || '');
@@ -1555,7 +1554,7 @@ function WaterMeasurements({globalResetKey,visible}) {
         return h('div',{key,className:'water-field'},
             h('label',{htmlFor:id},label),
             h('div',{className:'water-input-row'},
-                h('input',{id,type:'text',inputMode:textKeyboard?'text':'decimal',disabled,value:displayed,
+                h('input',{id,type:'text',inputMode:'decimal',disabled,value:displayed,
                     'aria-invalid':Boolean(invalidRaw),
                     onFocus:hardnessInput?event=>event.target.select():undefined,
                     onChange:event=>change(event.target.value),
@@ -1572,8 +1571,10 @@ function WaterMeasurements({globalResetKey,visible}) {
         h('h1',null,'Vízüzem'),
         h('div',{className:'water-date-picker'},
             h('label',{htmlFor:'water-selected-date'},'Mérés dátuma'),
-            h('input',{id:'water-selected-date',type:'date',lang:'hu',value:date,disabled:!!busy,required:true,onChange:e=>selectDate(e.target.value)})),
-        h('div',{className:'water-controls',style:{marginBottom:'0.5rem'}},h('button',{type:'button','aria-pressed':textKeyboard,onClick:()=>setTextKeyboard(v=>!v)},textKeyboard?'123 – Számbillentyűzet':'ABC – Betűbillentyűzet'),h('span',{className:'water-note'},textKeyboard?'Betűbevitel (X, Reg)':'Számbevitel, tizedesvesszővel')),
+            h('div',{className:'water-date-control'},
+                h('span',{'aria-hidden':'true'},date.split('-').join('.')+'.'),
+                h('svg',{'aria-hidden':'true',width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},h('rect',{x:3,y:5,width:18,height:16,rx:3}),h('path',{d:'M16 3v4M8 3v4M3 10h18'})),
+                h('input',{id:'water-selected-date',type:'date',lang:'hu',value:date,disabled:!!busy,required:true,onChange:e=>selectDate(e.target.value)}))),
         copied && h('div',{className:'water-copy-toast',role:'status'},'Másolás kész'),
         waterPhoto?.error && h('p',{role:'alert'},'A mérőlap linkje hiányos vagy hibás. Nyisd meg a teljes linket.'),
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
@@ -5615,10 +5616,14 @@ html:not(.kall-theme-dark) body {
 .water-controls button:disabled{opacity:.55;cursor:default}
 .water-sheet :is(input,select,button):focus-visible{outline:2px solid #6878db;outline-offset:2px}
 .water-fields input{scroll-margin-block:6rem}
-.water-date-picker{display:grid;gap:.45rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem 1rem;margin:.5rem 0 1rem}
-.water-date-picker input[type=date]{display:block;box-sizing:border-box;min-height:48px;min-width:0;width:100%;font-size:17px;font-weight:650;border-radius:12px;color-scheme:light}
-.kall-theme-dark .water-date-picker input[type=date]{color-scheme:dark}
-.water-date-picker input::-webkit-date-and-time-value{text-align:left}
+.water-date-picker{display:flex;align-items:center;justify-content:space-between;gap:.65rem;box-sizing:border-box;width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.55rem .75rem;margin:.5rem 0 .75rem}
+.water-date-picker>label{flex:1 1 auto;min-width:0;font-size:.875rem;line-height:1.25;color:var(--muted)}
+.water-date-control{position:relative;display:flex;align-items:center;justify-content:center;gap:.5rem;flex:0 1 auto;min-width:0;max-width:60%;min-height:40px;padding:.45rem .65rem;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-size:.95rem;font-weight:650;white-space:nowrap;overflow:hidden}
+.water-date-control svg{flex-shrink:0;color:var(--muted)}
+.water-sheet .water-date-control input[type=date]{position:absolute;inset:0;display:block;box-sizing:border-box;margin:0;padding:0;width:100%;max-width:100%;min-width:0;height:100%;min-height:0;border:0;opacity:0;cursor:pointer;appearance:none;-webkit-appearance:none;color-scheme:light}
+.kall-theme-dark .water-date-control input[type=date]{color-scheme:dark}
+.water-date-control input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.water-date-control:focus-within{outline:2px solid #6878db;outline-offset:2px}
 .water-bottom-save{margin:1.2rem 0 2rem;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;text-align:center}
 .water-bottom-save button{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:#15803d;color:white;font-size:1.1rem;font-weight:750;cursor:pointer;touch-action:manipulation}
 .water-bottom-save button:disabled{opacity:.5;cursor:default}
