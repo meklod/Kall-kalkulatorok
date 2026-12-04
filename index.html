@@ -1298,9 +1298,20 @@ function waterFields(fields, day) {
 }
 const waterDateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'});
 function waterToday() { return waterDateFormat.format(new Date()); }
+function waterSdiIndex(first,second) {
+    const decimal=/^\d+(?:[.,]\d+)?$/;
+    const a=String(first).trim(),b=String(second).trim();
+    if(!decimal.test(a)||!decimal.test(b)) return null;
+    const t1=Number(a.replace(',','.')),t2=Number(b.replace(',','.'));
+    if(!Number.isFinite(t1)||!Number.isFinite(t2)||t1<=0||t2<=0) return null;
+    const result=(1-t1/t2)*(100/15);
+    return Number.isFinite(result)?result.toFixed(2).replace('.',','):null;
+}
 function WaterMeasurements({globalResetKey,visible,isDark}) {
     const h = react_1.default.createElement;
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
+    const [sdiEdit,setSdiEdit] = react_1.useState(null);
+    const sdiDialog=react_1.useRef(null);
     const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
     const [today,setToday] = react_1.useState(waterToday);
     const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || '');
@@ -1315,6 +1326,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const [drafts, setDrafts] = react_1.useState({});
     const day = shift === 'day';
     const sheet = date + '/' + shift;
+    const sdiKey='Abszorberek után – 120 GAC/SDI index';
+    const sdiOpen=!!(visible && sdiEdit && sdiEdit.sheet===sheet);
+    react_1.useEffect(()=>{
+        if(!sdiOpen) return;
+        const dialog=sdiDialog.current;
+        if(!dialog.open) dialog.showModal();
+        return ()=>{if(dialog.open) dialog.close();};
+    },[sdiOpen]);
+    react_1.useEffect(()=>{setSdiEdit(null);},[sheet,visible,globalResetKey]);
     // Each date occupies three rows. The 07:00 and 19:00 samples use different pressure formulas.
     const excelRow = (day ? 13 : 14) + 3 * (Number(date.slice(-2)) - 1);
     const [revisions,setRevisions] = react_1.useState({});
@@ -1635,11 +1655,22 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         } catch {setMessage('A böngésző letiltotta a vágólapot. Engedélyezd a másolást.');}
     }
     const ph = 'pH', conductivity = 'Vezetőképesség', hardness = 'Összes keménység', chlorine = 'Szabad aktív klór';
+    function openSdi() {
+        setSdiEdit({sheet,first:'',second:''});
+    }
+    const sdiResult=sdiEdit?waterSdiIndex(sdiEdit.first,sdiEdit.second):null;
+    function applySdi(value) {
+        if(!sdiOpen || !ready || busy || value===null) return;
+        setDrafts(old=>({...old,[sheet]:{...old[sheet],[sdiKey]:value}}));
+        setMessage('');
+        setSdiEdit(null);
+    }
     function input(section, label) {
         const key = section + '/' + label;
         const id = 'water-field-' + encodeURIComponent(key);
         const hardnessInput = day && hardnessInputs.find(input=>input.key===key);
         const disabled = !ready || busy;
+        const isSdi=key===sdiKey;
         const invalidRaw = hardnessInput && values[hardnessInput.rawKey]?.trim() && !values[key];
         const displayed = hardnessInput
             ? (hardnessEdit?.key===key ? hardnessEdit.raw : (invalidRaw ? values[hardnessInput.rawKey] : values[key] ?? ''))
@@ -1656,10 +1687,14 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         return h('div',{key,className:'water-field'},
             h('label',{htmlFor:id},label),
             h('div',{className:'water-input-row'},
-                h('input',{id,type:'text',inputMode:'decimal',disabled,value:displayed,
+                h('input',{id,type:'text',inputMode:isSdi?'none':'decimal',disabled,value:displayed,
+                    readOnly:isSdi,placeholder:isSdi?'Számítás…':undefined,
+                    'aria-haspopup':isSdi?'dialog':undefined,
+                    onClick:isSdi?openSdi:undefined,
+                    onKeyDown:isSdi?event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openSdi();}}:undefined,
                     'aria-invalid':Boolean(invalidRaw),
                     onFocus:hardnessInput?event=>event.target.select():undefined,
-                    onChange:event=>change(event.target.value),
+                    onChange:isSdi?undefined:event=>change(event.target.value),
                     onBlur:hardnessInput?()=>setHardnessEdit(null):undefined}),
                 h('button',{type:'button',className:'water-x',disabled,'aria-label':label+' – X beírása',
                     onMouseDown:event=>event.preventDefault(),onClick:()=>change('X')},'X')));
@@ -1682,6 +1717,22 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             h('h2',{id:'water-copy-title'},'Másolva'),
             h('p',{id:'water-copy-text'},copyNotice),
             h('button',{type:'button',autoFocus:true,onClick:()=>setCopyNotice('')},'OK')),
+        sdiOpen && h('dialog',{ref:sdiDialog,className:'water-sdi-dialog','aria-labelledby':'water-sdi-title',
+            onCancel:e=>{e.preventDefault();setSdiEdit(null);}},
+            h('form',{onSubmit:e=>{e.preventDefault();applySdi(sdiResult);}},
+                h('h2',{id:'water-sdi-title'},'SDI index számítása'),
+                h('label',{htmlFor:'water-sdi-first'},'1. 500 ml ideje (mp)'),
+                h('input',{id:'water-sdi-first',type:'text',inputMode:'decimal',autoFocus:true,value:sdiEdit.first,placeholder:'pl. 35,43',
+                    onChange:e=>setSdiEdit(old=>old?{...old,first:e.target.value}:old)}),
+                h('label',{htmlFor:'water-sdi-second'},'2. 500 ml ideje (mp)'),
+                h('input',{id:'water-sdi-second',type:'text',inputMode:'decimal',value:sdiEdit.second,placeholder:'pl. 68,25',
+                    onChange:e=>setSdiEdit(old=>old?{...old,second:e.target.value}:old)}),
+                h('div',{className:'water-sdi-result','aria-live':'polite'},h('span',null,'SDI index'),h('strong',null,sdiResult??'–')),
+                sdiEdit.first.trim() && sdiEdit.second.trim() && sdiResult===null && h('p',{role:'alert',className:'water-note'},'Mindkét idő pozitív szám legyen.'),
+                h('button',{type:'submit',className:'water-sdi-apply',disabled:sdiResult===null||!ready||!!busy},'Érték beírása'),
+                h('div',{className:'water-sdi-actions'},
+                    h('button',{type:'button',disabled:!ready||!!busy,onClick:()=>applySdi('X')},'X – Nem mérték'),
+                    h('button',{type:'button',onClick:()=>setSdiEdit(null)},'Mégse')))),
         waterPhoto?.error && h('p',{role:'alert'},'A mérőlap linkje hiányos vagy hibás. Nyisd meg a teljes linket.'),
         importing && !photoSaved && h('p',null,'Fotóról kitöltött mérőlap. Ellenőrizd az értékeket, majd nyomd meg a Mentés gombot.'),
         h('div',{className:'water-controls water-pickers'},h('div',{role:'group','aria-label':'Műszak'},
@@ -5859,6 +5910,18 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .denat-recipe-sheet button:focus-visible{outline:2px solid #758bdf;outline-offset:-3px}
 .water-sheet .water-copy-dialog{position:fixed;inset:0;margin:auto;width:min(19rem,calc(100vw - 2rem));height:fit-content;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 12px 48px #0004;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .water-copy-dialog::backdrop{background:#0005}
+.water-sheet .water-sdi-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(23rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;padding:1.15rem;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text);box-shadow:0 12px 48px #0005}
+.water-sdi-dialog::backdrop{background:#0008}
+.water-sdi-dialog form{display:grid;gap:.55rem}
+.water-sheet .water-sdi-dialog h2{margin:0 0 .45rem;font-size:1.15rem;font-weight:750}
+.water-sheet .water-sdi-dialog input{width:100%;box-sizing:border-box;font-size:16px;margin-bottom:.3rem}
+.water-sdi-result{display:flex;justify-content:space-between;align-items:center;padding:.8rem;border-radius:12px;background:var(--soft);margin:.35rem 0}
+.water-sdi-result strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.water-sheet .water-sdi-dialog button{min-height:44px;padding:.5rem;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-weight:700;cursor:pointer}
+.water-sheet .water-sdi-dialog .water-sdi-apply{background:#15803d;border-color:#15803d;color:white}
+.water-sheet .water-sdi-dialog button:disabled{opacity:.5;cursor:default}
+.water-sdi-actions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.water-sheet input[aria-haspopup=dialog]{cursor:pointer}
 .water-sheet .water-copy-dialog h2{margin:0;padding:20px 20px 0;font-size:1.1rem;font-weight:650}
 .water-sheet .water-copy-dialog p{margin:0;padding:8px 20px 18px;color:#b91c1c;line-height:1.45}
 .kall-theme-dark .water-copy-dialog p{color:#fca5a5}
