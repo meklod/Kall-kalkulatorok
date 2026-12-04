@@ -1668,7 +1668,10 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             message && h('p',{className:'water-note'},message)));
 }
 function App() {
-    const [activeTopic, setActiveTopic] = (0, react_1.useState)(waterPhoto?'vizuzem':'kamiontoltes');
+    const [activeTopic, setActiveTopic] = (0, react_1.useState)(() => {
+        const phone = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) || (window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width,window.screen.height)<600);
+        return waterPhoto || phone ? 'vizuzem' : 'kamiontoltes';
+    });
     const [globalResetKey, setGlobalResetKey] = (0, react_1.useState)(0);
     const [isDark, setIsDark] = (0, react_1.useState)(() => {
         try {
