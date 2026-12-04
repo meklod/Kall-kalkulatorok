@@ -2004,9 +2004,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement("input", { id: `${idPrefix}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
-                    react_1.default.createElement("div", { className: "kall-reset-info" },
-                        react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, a rekeszkapacitásokat (L) és a recept szerinti összetevők tényleges súlyát (kg) – érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")))),
+                            react_1.default.createElement("input", { id: `${idPrefix}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
@@ -3231,9 +3229,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                             react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border border-transparent px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                react_1.default.createElement("input", { id: `t${truckNum}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => { const nextTank = e.target.value; setSourceTank(nextTank); const tankGrade = gradeForTank(nextTank); if (tankGrade !== undefined) setGrade(tankGrade); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
-                        react_1.default.createElement("div", { className: "kall-reset-info" },
-                            react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a töltött súlyt (kg) – érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe."))))),
+                                react_1.default.createElement("input", { id: `t${truckNum}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => { const nextTank = e.target.value; setSourceTank(nextTank); const tankGrade = gradeForTank(nextTank); if (tankGrade !== undefined) setGrade(tankGrade); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" })))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "mb-[15px]" },
@@ -3744,7 +3740,8 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
             react_1.default.createElement("div", { className: viewMode === 'calculator' ? 'block pt-1' : 'hidden' },
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
-                    react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…")),
+                    react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…"),
+                    react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")),
                 react_1.default.createElement("div", { className: `mb-3 text-[11px] ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\uD83D\uDCF1 T\u00F6bb rekesz eset\u00E9n ford\u00EDtsd v\u00EDzszintes helyzetbe a telefont."),
                 react_1.default.createElement("div", { className: `mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border p-3 sm:p-4 ${panelClass}` },
                     react_1.default.createElement("div", { className: "min-w-0" },
@@ -5376,22 +5373,21 @@ html:not(.kall-theme-dark),
 html:not(.kall-theme-dark) body {
   color-scheme: light;
 }
-.kall-reset-info { display: contents; }
-.kall-required-info { display: none; color: #ab202e; }
+.kall-required-info {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  color: #ab202e;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: left;
+}
 .kall-theme-dark .kall-required-info { color: #ff969f; }
 @media (min-width: 851px) {
-  .kall-reset-info {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    max-width: 100%;
-  }
-  .kall-required-info {
-    display: block;
-    max-width: 40ch;
-    font-size: 0.8125rem;
-    line-height: 1.35;
-  }
+  #kamiontoltes .kall-log-actions { flex-wrap: nowrap; justify-content: flex-start; }
+  #kamiontoltes .kall-log-actions .kall-shift-log { width: auto; flex: 0 1 34rem; min-width: 0; }
+  #kamiontoltes .kall-log-copy { flex: 0 0 auto; }
+  #kamiontoltes .kall-required-info { flex: 1 1 24rem; }
 }
 #root label:is([for="darab"], [for="edta"], [for="mixConc"], [for="mixLevel"], [for="mixTarget"]) {
   color: var(--kall-input-label-red, #ab202e);
