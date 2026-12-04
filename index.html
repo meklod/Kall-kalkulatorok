@@ -4282,6 +4282,7 @@ const LAUNCHER_ITEMS = [
 ];
 function LoadingLogModal({ isDark, title, onDismiss, children, compact = false }) {
     const dialogRef = (0, react_1.useRef)(null);
+    const titleId=react_1.useId();
     const closeTimer = (0, react_1.useRef)(null);
     const closingRef = (0, react_1.useRef)(false);
     const [closing, setClosing] = (0, react_1.useState)(false);
@@ -4299,16 +4300,17 @@ function LoadingLogModal({ isDark, title, onDismiss, children, compact = false }
         setClosing(true);
         closeTimer.current = setTimeout(onDismiss, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 280);
     };
-    return react_1.default.createElement("dialog", { ref: dialogRef, className: `kall-loading-modal ${compact ? "kall-truck-info-modal" : ""} ${isDark ? "kall-loading-modal-dark" : ""} ${closing ? "kall-loading-modal-closing" : ""}`, "aria-labelledby": "kall-loading-modal-title", onCancel: (e) => { e.preventDefault(); close(); }, onClick: (e) => { if (e.target === e.currentTarget) close(); } },
+    return react_1.default.createElement("dialog", { ref: dialogRef, className: `kall-loading-modal ${compact ? "kall-truck-info-modal" : ""} ${isDark ? "kall-loading-modal-dark" : ""} ${closing ? "kall-loading-modal-closing" : ""}`, "aria-labelledby": titleId, onCancel: (e) => { e.preventDefault(); close(); }, onClick: (e) => { if (e.target === e.currentTarget) close(); } },
         react_1.default.createElement("div", { className: "kall-loading-modal-inner" },
             react_1.default.createElement("div", { className: "kall-loading-modal-bar" },
                 react_1.default.createElement("div", { className: "kall-loading-modal-grabber", "aria-hidden": true }),
-                react_1.default.createElement("div", { id: "kall-loading-modal-title", className: "kall-loading-modal-title" }, title),
+                react_1.default.createElement("div", { id: titleId, className: "kall-loading-modal-title" }, title),
                 react_1.default.createElement("button", { type: "button", className: "kall-loading-modal-close", "aria-label": "Ablak bezárása", onClick: close }, "×")),
             react_1.default.createElement("div", { className: "kall-loading-modal-content" }, children(close))));
 }
 function TruckLoadingCalc({ globalResetKey, isDark }) {
     const [logModal, setLogModal] = (0, react_1.useState)(null);
+    const [referenceModal,setReferenceModal]=react_1.useState(null);
     const [truck1Mode, setTruck1Mode] = field('layout','truck1Mode','normal');
     const [truck2Mode, setTruck2Mode] = field('layout','truck2Mode','normal');
     const [records, setRecords] = (0, react_1.useState)([]);
@@ -4364,10 +4366,16 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                     react_1.default.createElement("button", { type: "button", onClick: () => openView('archive'), "aria-pressed": showArchive, className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold transition-colors sm:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${showArchive ? 'border-[#5865d8] bg-[#5865d8] text-white' : panelClass}` }, 'Archívum'))),
             storageError && react_1.default.createElement("p", { role: 'alert', className: `pb-3 text-sm ${mutedText}` }, storageError),
             logModal && window.ReactDOM.createPortal(
-                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: modalTitle, compact:logModal==="help", onDismiss: () => setLogModal(null) },
+                react_1.default.createElement(LoadingLogModal, { key: logModal, isDark, title: modalTitle, compact:logModal==="help", onDismiss: () => {setReferenceModal(null);setLogModal(null);} },
                     (close) => react_1.default.createElement(react_1.default.Fragment, null,
                         storageError && react_1.default.createElement("p", { role: "alert", className: "mb-3 text-sm" }, storageError),
                         logModal==="help" ? react_1.default.createElement("div",{className:"kall-truck-help-content"},
+                            react_1.default.createElement("div", { className: "kall-truck-reference-links grid grid-cols-1 gap-2.5" }, LAUNCHER_ITEMS.slice(1).map((item) => (react_1.default.createElement("button", { key: item.id, type: "button", "aria-haspopup": "dialog", onClick: () => setReferenceModal(item.id), className: `flex min-h-[62px] w-full cursor-pointer items-center gap-3 rounded-[16px] border px-4 py-3 text-left shadow-[0_2px_4px_rgba(25,34,71,0.02),0_10px_28px_rgba(25,34,71,0.04)] transition-all active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${panelClass}` },
+                    react_1.default.createElement("span", { "aria-hidden": "true", className: `grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] text-base ${softBg}` }, item.icon),
+                    react_1.default.createElement("span", { className: "min-w-0 flex-1" },
+                        react_1.default.createElement("strong", { className: "block truncate text-[13px] font-semibold" }, item.title),
+                        react_1.default.createElement("small", { className: `block truncate text-[10px] font-normal ${mutedText}` }, item.subtitle)),
+                    react_1.default.createElement("span", { "aria-hidden": "true", className: `ml-auto text-sm font-semibold ${mutedText}` }, "\u2192"))))),
                             react_1.default.createElement("h3",null,"Kitöltés és automatikus mentés"),
                             react_1.default.createElement("p",{className:"kall-required-info"},"Add meg a járatszámot, a forrástartályt, rekeszenként az űrtartalmat (L) és a tényleges töltött súlyt (kg), denaturált töltésnél a recept szerinti összetevők súlyát. Érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe."),
                             react_1.default.createElement("h3",null,"Rekeszek"),
@@ -4385,6 +4393,9 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                             : !storageError && react_1.default.createElement("p", { role: "status", className: `p-4 text-sm ${mutedText}` }, "Archívum betöltése…"))
                             : react_1.default.createElement(SavedLoadingsTable_1.SavedLoadingsTable, { records, isDark, onBack: close, onDeleteRecord: handleDeleteRecord, onClearAll: handleClearAll }))),
                 document.body),
+            logModal==="help" && referenceModal && window.ReactDOM.createPortal(
+                react_1.default.createElement(LoadingLogModal,{key:referenceModal,isDark,title:LAUNCHER_ITEMS.find(item=>item.id===referenceModal)?.title||"",onDismiss:()=>setReferenceModal(null)},
+                    close=>react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables,{activeSection:referenceModal,isDark,onBack:close})),document.body),
             react_1.default.createElement("div", { className: "block pt-1" },
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
@@ -4406,12 +4417,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                             react_1.default.createElement("div", { className: denat ? "min-w-0" : "hidden", "aria-hidden": !denat },
                                 react_1.default.createElement(DenaturedTruckPanel_1.DenaturedTruckPanel, { truckNum, globalResetKey, isDark, onSaveRecord: handleSaveRecord })));
                     })),
-                react_1.default.createElement("div", { className: "mt-5 grid grid-cols-1 gap-2.5 md:grid-cols-3" }, LAUNCHER_ITEMS.slice(1).map((item) => (react_1.default.createElement("button", { key: item.id, type: "button", onClick: () => openView(item.id), className: `flex min-h-[62px] w-full cursor-pointer items-center gap-3 rounded-[16px] border px-4 py-3 text-left shadow-[0_2px_4px_rgba(25,34,71,0.02),0_10px_28px_rgba(25,34,71,0.04)] transition-all active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${panelClass}` },
-                    react_1.default.createElement("span", { "aria-hidden": "true", className: `grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] text-base ${softBg}` }, item.icon),
-                    react_1.default.createElement("span", { className: "min-w-0 flex-1" },
-                        react_1.default.createElement("strong", { className: "block truncate text-[13px] font-semibold" }, item.title),
-                        react_1.default.createElement("small", { className: `block truncate text-[10px] font-normal ${mutedText}` }, item.subtitle)),
-                    react_1.default.createElement("span", { "aria-hidden": "true", className: `ml-auto text-sm font-semibold ${mutedText}` }, "\u2192"))))),
+
                  null))));
 }
 
@@ -6054,6 +6060,7 @@ html:not(.kall-theme-dark) body {
 .kall-truck-help-content{display:grid;gap:.55rem;font-size:.9rem;line-height:1.45}
 .kall-truck-help-content h3{margin:.35rem 0 0;font-weight:700;font-size:.95rem}
 .kall-truck-help-content p{margin:0}
+.kall-truck-reference-links{margin-bottom:8px}.kall-truck-reference-links button{min-width:0}.kall-truck-reference-links strong{white-space:normal;overflow:visible;text-overflow:clip}
 .kall-truck-help-close{width:100%;min-height:44px;margin-top:.4rem;border:1px solid #8885;border-radius:10px;font-weight:700;cursor:pointer}
 
 .kall-log-copy:disabled { opacity: .55; }
