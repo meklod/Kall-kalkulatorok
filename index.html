@@ -3112,7 +3112,7 @@ function SavedLoadingsTable({ records, isDark, isArchive = false, onBack, onDele
                         })())),
                         react_1.default.createElement("td", { className: `border-b px-4 py-3 text-right whitespace-nowrap ${lineBorder}` },
                             react_1.default.createElement("button", { type: "button", onClick: () => window.KallExcelCopy(r), "aria-label": `Másolás Excelbe (${r.tripNumber || r.savedAt})`, className: "kall-row-excel-copy" }, "Másolás Excelbe"),
-                            !isArchive && react_1.default.createElement("button", { type: "button", onClick: () => onDeleteRecord(r.archiveKey), "aria-label": `Sor törlése (${r.tripNumber || r.savedAt})`, className: `cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${isDark
+                            !isArchive && react_1.default.createElement("button", { type: "button", onClick: () => onDeleteRecord(r), "aria-label": `Sor törlése (${r.tripNumber || r.savedAt})`, className: `cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${isDark
                                     ? 'border-[#ffffff15] bg-[#252630] text-[#f9abb2] hover:bg-[#442b31]'
                                     : 'border-[#1b1e30]/10 bg-[#f5f5f8] text-[#b7515b] hover:bg-[#fde9ea]'}` }, "T\u00F6rl\u00E9s"))));
                 }))))))));
@@ -3938,7 +3938,11 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
         catch{setStorageError('A közös napló módosítása nem igazolható. Ellenőrizd a kapcsolatot és a naplót.');return false;}
     };
     const handleSaveRecord=entry=>updateLoadings({op:'save',id:crypto.randomUUID(),entry});
-    const handleDeleteRecord=key=>updateLoadings({op:'delete',key});
+    const handleDeleteRecord = record => {
+        const details = [record.tripNumber, record.savedAt].filter(Boolean).join(' · ');
+        const question = 'Biztosan törlöd ezt a töltést a műszaknaplóból?' + (details ? '\n' + details : '');
+        if (window.confirm(question)) return updateLoadings({op:'delete', key:record.archiveKey});
+    };
     const handleClearAll=()=>records.length&&updateLoadings({op:'clear',key:records[0].activeShift});
     const openView = (mode) => {
         if (["table","archive","baseTable","denatTable","notes"].includes(mode)) setLogModal(mode);
