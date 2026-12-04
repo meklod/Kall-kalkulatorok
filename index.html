@@ -1637,23 +1637,6 @@ function App() {
     return (react_1.default.createElement("div", { className: `min-h-screen transition-colors duration-200 ${isDark ? 'bg-[#111217] text-[#f0f0f4]' : 'bg-[#F8FAFC] text-[#0F172A]'}` },
         react_1.default.createElement("header", { className: `sticky top-0 z-30 border-b transition-colors duration-200 ${isDark ? 'border-[#ffffff12] bg-[#16171e]' : 'border-[#E2E8F0] bg-[#F8FAFC]'}` },
             react_1.default.createElement("div", { className: "mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-8" },
-                react_1.default.createElement("a", { href: "#top", onClick: (e) => {
-                        e.preventDefault();
-                        handleSelectTopic('kamiontoltes');
-                    }, "aria-label": "KALL Ingredients \u2013 Kamiont\u00F6lt\u00E9s", className: `inline-flex shrink-0 items-center whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D62D36] ${isDark ? 'text-[#f0f0f4]' : 'text-[#2f3a42]'}` },
-                    react_1.default.createElement("svg", { className: "block h-12 w-auto sm:h-16", viewBox: "0 0 226 102", role: "img", "aria-label": "KALL Ingredients" },
-                        react_1.default.createElement("defs", null,
-                            react_1.default.createElement("clipPath", { id: "header-kall-a-top" },
-                                react_1.default.createElement("polygon", { points: "64,0 130,0 130,18 64,55" })),
-                            react_1.default.createElement("clipPath", { id: "header-kall-a-bot" },
-                                react_1.default.createElement("polygon", { points: "64,63 130,27 130,66 64,66" }))),
-                        react_1.default.createElement("path", { fill: "currentColor", d: "M 4,6 H 19 V 62 H 4 Z M 44,6 H 63 L 34,32 L 57,53 L 44,62 L 19,34 V 29 Z" }),
-                        react_1.default.createElement("g", { clipPath: "url(#header-kall-a-top)" },
-                            react_1.default.createElement("path", { fill: "#ea4f27", d: "M 69,62 V 30 A 28,25 0 0 1 125,30 V 62 H 110 V 30 A 13,11 0 0 0 84,30 V 62 Z" })),
-                        react_1.default.createElement("g", { clipPath: "url(#header-kall-a-bot)" },
-                            react_1.default.createElement("path", { fill: "#8cc63f", d: "M 69,62 V 30 A 28,25 0 0 1 125,30 V 62 H 110 V 30 A 13,11 0 0 0 84,30 V 62 Z" })),
-                        react_1.default.createElement("path", { fill: "currentColor", d: "M 134,6 H 149 V 49 H 174 V 62 H 134 Z M 181,6 H 196 V 49 H 221 V 62 H 181 Z" }),
-                        react_1.default.createElement("text", { x: "221", y: "92", textAnchor: "end", fill: "currentColor", fontFamily: "'Inter','Segoe UI',system-ui,-apple-system,sans-serif", fontSize: "31", fontWeight: "300", letterSpacing: "-0.6" }, "Ingredients"))),
                 react_1.default.createElement("nav", { "aria-label": "Kalkul\u00E1torok", className: "hidden items-center gap-6 text-[17px] font-semibold md:flex" }, TOPICS.map((topic) => {
                     const isActive = activeTopic === topic.id;
                     return (react_1.default.createElement("button", { key: topic.id, type: "button", onClick: () => handleSelectTopic(topic.id), "aria-current": isActive ? 'page' : undefined, className: `shrink-0 cursor-pointer border-b-2 py-1 whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D62D36] ${isActive
