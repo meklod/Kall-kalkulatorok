@@ -1085,6 +1085,15 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 .kall-push-dialog .kp-actions button{background:#3659b5;color:white;padding:11px 14px;border-radius:12px;font-weight:650;cursor:pointer}
 .kall-push-dialog .kp-actions .kp-test{background:#237348}.kall-push-dialog .kp-actions .kp-disable{background:#3e404b}
 .kall-push-dialog button:disabled{opacity:.42;cursor:not-allowed}
+</style><style id="kall-truck2-fold-style">
+.kall-truck2-toggle{display:none}
+@media (max-width:767px), (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+.kall-truck2-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;cursor:pointer}
+.kall-truck2-fold[data-expanded="false"]>#kall-truck-content-2{display:none!important}
+.kall-truck2-fold[data-expanded="true"]>.kall-truck2-toggle{margin-bottom:12px}
+.kall-truck2-chevron{font-size:24px;line-height:1;transition:transform .15s}
+.kall-truck2-fold[data-expanded="true"] .kall-truck2-chevron{transform:rotate(180deg)}
+}
 </style></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
 (function(){
 const session='';
@@ -4318,6 +4327,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
     const [referenceModal,setReferenceModal]=react_1.useState(null);
     const [truck1Mode, setTruck1Mode] = field('layout','truck1Mode','normal');
     const [truck2Mode, setTruck2Mode] = field('layout','truck2Mode','normal');
+    const [truck2Expanded, setTruck2Expanded] = react_1.useState(false);
     const [records, setRecords] = (0, react_1.useState)([]);
     const [archiveRecords, setArchiveRecords] = (0, react_1.useState)(null);
     const [storageError, setStorageError] = (0, react_1.useState)('');
@@ -4412,7 +4422,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                         const mode = truckNum === 1 ? truck1Mode : truck2Mode;
                         const setMode = truckNum === 1 ? setTruck1Mode : setTruck2Mode;
                         const denat = mode === 'denat';
-                        return react_1.default.createElement("div", { key: truckNum, className: "min-w-0 space-y-3" },
+                        const truckContent = react_1.default.createElement("div", { key: truckNum, id: `kall-truck-content-${truckNum}`, className: "min-w-0 space-y-3" },
                             react_1.default.createElement("div", { className: `rounded-[16px] border p-3 ${panelClass}` },
                                 react_1.default.createElement("div", { className: "mb-2 text-sm font-bold" }, `${truckNum}. kamion · Töltés típusa`),
                                 react_1.default.createElement("div", { role: "group", "aria-label": `${truckNum}. kamion töltési módja`, className: `grid grid-cols-2 gap-1 rounded-xl p-1 ${softBg}` },
@@ -4421,6 +4431,12 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                                 react_1.default.createElement(SingleTruckCalculator_1.SingleTruckCalculator, { truckNum, globalResetKey, isDark, onSaveRecord: handleSaveRecord })),
                             react_1.default.createElement("div", { className: denat ? "min-w-0" : "hidden", "aria-hidden": !denat },
                                 react_1.default.createElement(DenaturedTruckPanel_1.DenaturedTruckPanel, { truckNum, globalResetKey, isDark, onSaveRecord: handleSaveRecord })));
+                        return truckNum === 1 ? truckContent : react_1.default.createElement("div", { key: truckNum, className: "min-w-0 kall-truck2-fold", "data-expanded": truck2Expanded ? "true" : "false" },
+                            react_1.default.createElement("button", { type: "button", className: `kall-truck2-toggle w-full rounded-[16px] border p-4 text-left ${panelClass}`, "aria-expanded": truck2Expanded, "aria-controls": "kall-truck-content-2", onClick: () => setTruck2Expanded(v => !v) },
+                                react_1.default.createElement("span", { className: "min-w-0 flex-1" },
+                                    react_1.default.createElement("strong", { className: "block text-sm" }, "🚛 2. kamion"),
+                                    react_1.default.createElement("small", { className: `block mt-1 text-xs ${mutedText}` }, truck2Expanded ? "Koppints az összecsukáshoz" : "Koppints a lenyitáshoz")),
+                                react_1.default.createElement("span", { className: "kall-truck2-chevron", "aria-hidden": "true" }, "⌄")), truckContent);
                     })),
 
                  null))));
