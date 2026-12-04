@@ -379,22 +379,22 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
 #root label[for$="-maxWeight"] { font-size: 17px !important; }
 @media (max-width: 420px) { #root label { font-size: 14px !important; } #root label[for$="-maxWeight"] { font-size: 16px !important; } }
 /* Denaturált tömeghatár: csak a felirat piros, a mező mindig olvasható. */
-#d-limit { color: #1d1d22 !important; -webkit-text-fill-color: #1d1d22 !important; caret-color: #1d1d22; }
-#d-limit::placeholder { color: #7b8191 !important; -webkit-text-fill-color: #7b8191 !important; opacity: 1; }
-.dark #d-limit { color: #f0f0f4 !important; -webkit-text-fill-color: #f0f0f4 !important; caret-color: #f0f0f4; }
-.dark #d-limit::placeholder { color: #a0a1af !important; -webkit-text-fill-color: #a0a1af !important; }
+:is(#d-limit,#d2-limit) { color: #1d1d22 !important; -webkit-text-fill-color: #1d1d22 !important; caret-color: #1d1d22; }
+:is(#d-limit,#d2-limit)::placeholder { color: #7b8191 !important; -webkit-text-fill-color: #7b8191 !important; opacity: 1; }
+.dark :is(#d-limit,#d2-limit) { color: #f0f0f4 !important; -webkit-text-fill-color: #f0f0f4 !important; caret-color: #f0f0f4; }
+.dark :is(#d-limit,#d2-limit)::placeholder { color: #a0a1af !important; -webkit-text-fill-color: #a0a1af !important; }
 
 /* Denaturált súlymező: a piros címkétől független, kontrasztos szöveg. */
-#root #d-limit, #root #d-limit:focus, #root #d-limit:active {
+#root :is(#d-limit,#d2-limit), #root :is(#d-limit,#d2-limit):focus, #root :is(#d-limit,#d2-limit):active {
   color: #1d1d22 !important; -webkit-text-fill-color: #1d1d22 !important;
   opacity: 1 !important; caret-color: #1d1d22 !important;
 }
-#root #d-limit::placeholder { color: #7b8191 !important; -webkit-text-fill-color: #7b8191 !important; opacity: 1 !important; }
-.dark #root #d-limit, .dark #root #d-limit:focus, .dark #root #d-limit:active {
+#root :is(#d-limit,#d2-limit)::placeholder { color: #7b8191 !important; -webkit-text-fill-color: #7b8191 !important; opacity: 1 !important; }
+.dark #root :is(#d-limit,#d2-limit), .dark #root :is(#d-limit,#d2-limit):focus, .dark #root :is(#d-limit,#d2-limit):active {
   color: #f0f0f4 !important; -webkit-text-fill-color: #f0f0f4 !important;
   opacity: 1 !important; caret-color: #f0f0f4 !important;
 }
-.dark #root #d-limit::placeholder { color: #a0a1af !important; -webkit-text-fill-color: #a0a1af !important; }
+.dark #root :is(#d-limit,#d2-limit)::placeholder { color: #a0a1af !important; -webkit-text-fill-color: #a0a1af !important; }
 </style><style id="kall-iphone-camera-safe-area">
 @media (max-width:767px) {
   #root > div > header {
@@ -1727,24 +1727,26 @@ function RecipePicker({ value, onChange, inputBg, isDark }) {
     return react_1.default.createElement("div", { className: "relative mt-1.5", onBlur: (e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
     } },
-        react_1.default.createElement("button", { id: "d-product", type: "button", "aria-haspopup": "listbox", "aria-expanded": open, "aria-controls": "d-product-options", onKeyDown: onKey,
+        react_1.default.createElement("button", { id: `${idPrefix}-product`, type: "button", "aria-haspopup": "listbox", "aria-expanded": open, "aria-controls": "d-product-options", onKeyDown: onKey,
             onClick: () => setOpen(!open), className: `flex min-h-[45px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
             react_1.default.createElement("span", { className: "min-w-0" }, react_1.default.createElement(RecipeText, { label: truckTables_1.DENAT_RECIPES[value].optionLabel })),
             react_1.default.createElement("span", { className: "shrink-0", "aria-hidden": true }, open ? "⌃" : "⌄")),
-        open && react_1.default.createElement("div", { id: "d-product-options", role: "listbox", "aria-label": "Termék / receptúra", className: `absolute left-0 right-0 z-[90] mt-1 max-h-[300px] overflow-y-auto rounded-xl border p-1 shadow-xl ${isDark ? 'border-[#484958] bg-[#24252e]' : 'border-[#d5d9e8] bg-white'}` },
+        open && react_1.default.createElement("div", { id: `${idPrefix}-product-options`, role: "listbox", "aria-label": "Termék / receptúra", className: `absolute left-0 right-0 z-[90] mt-1 max-h-[300px] overflow-y-auto rounded-xl border p-1 shadow-xl ${isDark ? 'border-[#484958] bg-[#24252e]' : 'border-[#d5d9e8] bg-white'}` },
             RECIPE_ORDER.map((id) => react_1.default.createElement("button", { key: id, type: "button", role: "option", "aria-selected": id === value, onClick: () => choose(id),
                 className: `block w-full rounded-lg px-3 py-2.5 text-left text-sm leading-relaxed ${id === value ? (isDark ? 'bg-[#373f7c]' : 'bg-[#e9edff]') : (isDark ? 'hover:bg-[#363744]' : 'hover:bg-[#f3f5fb]')}` },
                 react_1.default.createElement(RecipeText, { label: truckTables_1.DENAT_RECIPES[id].optionLabel })))));
 }
-function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) {
-    const [tripNumber, setTripNumber] = field('denat','tripNumber','');
-    const [sourceTank, setSourceTank] = field('denat','sourceTank','');
-    const [recipeId, setRecipeId] = field('denat','recipeId','normal96');
-    const [count, setCount] = field('denat','count',1);
-    const [limitStr, setLimitStr] = field('denat','limitStr','');
-    const [dist, setDist] = field('denat','dist','all');
-    const [liters, setLiters] = field('denat','liters',['0', '0', '0', '0']);
-    const [actualIngWeights, setActualIngWeights] = field('denat','actualIngWeights',{ al: '', first: '', second: '', bitrex: '' });
+function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecord, }) {
+    const denatSlot = truckNum === 1 ? 'denat' : 'denat2';
+    const idPrefix = truckNum === 1 ? 'd' : 'd2';
+    const [tripNumber, setTripNumber] = field(denatSlot,'tripNumber','');
+    const [sourceTank, setSourceTank] = field(denatSlot,'sourceTank','');
+    const [recipeId, setRecipeId] = field(denatSlot,'recipeId','normal96');
+    const [count, setCount] = field(denatSlot,'count',1);
+    const [limitStr, setLimitStr] = field(denatSlot,'limitStr','');
+    const [dist, setDist] = field(denatSlot,'dist','all');
+    const [liters, setLiters] = field(denatSlot,'liters',['0', '0', '0', '0']);
+    const [actualIngWeights, setActualIngWeights] = field(denatSlot,'actualIngWeights',{ al: '', first: '', second: '', bitrex: '' });
     const [savedNotice, setSavedNotice] = (0, react_1.useState)('idle');
     const handleReset = () => {
         setSavedNotice('idle');
@@ -1909,8 +1911,8 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
                 actualKg: entry.actualVal !== null && Number.isFinite(entry.actualVal)
                     ? entry.actualVal : (entry.key === 'bitrex' && rec.bitrex === 0 ? 0 : null),
             }));
-    const sharedSaved = candidate('denat', denatAutoSignature ? {
-                truckNum: 'denat', tripNumber: trip, sourceTank: tank,
+    const sharedSaved = candidate(denatSlot, denatAutoSignature ? {
+                truckNum: 'denat', truckPosition: truckNum, tripNumber: trip, sourceTank: tank,
                 gradeLabel: rec.title, compCount: count,
                 compActualWeights: Array(count).fill(null),
                 totalActualKg: ingredientsActual.reduce((n, item) => n + (item.actualKg || 0), 0),
@@ -1935,7 +1937,7 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
             }))
             : undefined;
         const saved = await onSaveRecord({
-            truckNum: 'denat',
+            truckNum: 'denat', truckPosition: truckNum,
             tripNumber: trip,
             sourceTank: tank,
             gradeLabel: rec.title,
@@ -1969,7 +1971,7 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
 
     const handleManualPdfDownload = () => {
         const entered = {
-            truckNum: 'denat', tripNumber: tripNumber.trim(), sourceTank: sourceTank.trim(),
+            truckNum: 'denat', truckPosition: truckNum, tripNumber: tripNumber.trim(), sourceTank: sourceTank.trim(),
             gradeLabel: rec.title, compCount: count,
             enteredLiters: liters.slice(0, count), enteredLimitKg: limitStr.trim(),
             ingredientsActual: ingEntries.filter((entry) => entry.actualVal !== null && Number.isFinite(entry.actualVal)).map((entry) => ({
@@ -1987,22 +1989,22 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
             react_1.default.createElement("div", { className: "flex items-center gap-3" },
                 react_1.default.createElement("span", { "aria-hidden": "true", className: `grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[12px] text-lg ${softBg} ${accentText}` }, "\uD83D\uDEE2\uFE0F"),
                 react_1.default.createElement("div", null,
-                    react_1.default.createElement("div", { className: `text-[10px] font-bold tracking-[0.08em] uppercase ${accentText}` }, "DENATUR\u00C1LT KAMION \u00B7 6 RECEPT\u00DARA"),
+                    react_1.default.createElement("div", { className: `text-[10px] font-bold tracking-[0.08em] uppercase ${accentText}` }, `${truckNum}. KAMION · DENATURÁLT · 6 RECEPTÚRA`),
                     react_1.default.createElement("h2", { className: "text-xl font-bold tracking-[-0.03em] sm:text-2xl" }, "Denatur\u00E1lt szesz sz\u00E1m\u00EDt\u00E1sa"),
-                    react_1.default.createElement("p", { className: `mt-0.5 text-xs ${mutedText}` }, "A denatur\u00E1lt t\u00F6lt\u00E9s k\u00FCl\u00F6n m\u0171k\u00F6dik a norm\u00E1l kalkul\u00E1tort\u00F3l. Az \u00E9rt\u00E9kek a felt\u00F6lt\u00F6tt \u00FCzemi t\u00E1bl\u00E1zatokon alapulnak."))),
+                    react_1.default.createElement("p", { className: `mt-0.5 text-xs ${mutedText}` }, "Az értékek a feltöltött üzemi táblázatokon alapulnak."))),
             null),
         react_1.default.createElement("div", { className: `rounded-[22px] border p-5 shadow-[0_2px_4px_rgba(25,34,71,0.02),0_12px_40px_rgba(25,34,71,0.04)] text-xs leading-relaxed ${panelClass}` },
             react_1.default.createElement("div", { className: "mb-4 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between" },
                 react_1.default.createElement("div", { className: "grid w-full grid-cols-1 gap-2.5 sm:flex sm:min-w-[240px] sm:flex-1 sm:flex-wrap sm:items-end" },
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
-                        react_1.default.createElement("label", { htmlFor: "d-trip", className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "J\u00E1ratsz\u00E1m"),
+                        react_1.default.createElement("label", { htmlFor: `${idPrefix}-trip`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "J\u00E1ratsz\u00E1m"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
                             react_1.default.createElement("span", { className: "select-none shrink-0 text-sm font-semibold", "aria-hidden": true }, "JAR-"),
-                            react_1.default.createElement("input", { id: "d-trip", type: "text", inputMode: "numeric", pattern: "[0-9]*", placeholder: "xxxxxx", autoComplete: "off", "aria-label": "Járatszám számjegyei", value: tripNumber.startsWith("JAR-") ? tripNumber.slice(4) : tripNumber.replace(/\D/g, ""), onChange: (e) => { const digits = e.target.value.replace(/\D/g, ""); setTripNumber(digits ? "JAR-" + digits : ""); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
+                            react_1.default.createElement("input", { id: `${idPrefix}-trip`, type: "text", inputMode: "numeric", pattern: "[0-9]*", placeholder: "xxxxxx", autoComplete: "off", "aria-label": "Járatszám számjegyei", value: tripNumber.startsWith("JAR-") ? tripNumber.slice(4) : tripNumber.replace(/\D/g, ""), onChange: (e) => { const digits = e.target.value.replace(/\D/g, ""); setTripNumber(digits ? "JAR-" + digits : ""); }, className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
-                        react_1.default.createElement("label", { htmlFor: "d-tank", className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
+                        react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement("input", { id: "d-tank", type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
+                            react_1.default.createElement("input", { id: `${idPrefix}-tank`, type: "text", placeholder: "101", autoComplete: "off", value: sourceTank, onChange: (e) => setSourceTank(e.target.value), className: "h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none" }))),
                     react_1.default.createElement("div", { className: "kall-reset-info" },
                         react_1.default.createElement("p", { className: "kall-required-info" }, "Add meg a járatszámot, a forrástartályt, a rekeszkapacitásokat (L) és a recept szerinti összetevők tényleges súlyát (kg) – érvényes tervnél az utolsó módosítás után 10 mp-cel ment a program, majd újabb 10 mp után alaphelyzetbe áll az űrlap. A műszaknaplóból az összes töltést egyszerre másolhatod a kamiontöltés Excelbe.")))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
@@ -2013,17 +2015,17 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
                     react_1.default.createElement(RecipePicker, { value: recipeId, onChange: setRecipeId, inputBg, isDark })),
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Rekeszek sz\u00E1ma",
-                    react_1.default.createElement("select", { id: "d-count", value: count, onChange: (e) => setCount(Number(e.target.value)), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
+                    react_1.default.createElement("select", { id: `${idPrefix}-count`, value: count, onChange: (e) => setCount(Number(e.target.value)), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` },
                         react_1.default.createElement("option", { value: 1 }, "1 rekesz"),
                         react_1.default.createElement("option", { value: 2 }, "2 rekesz"),
                         react_1.default.createElement("option", { value: 3 }, "3 rekesz"),
                         react_1.default.createElement("option", { value: 4 }, "4 rekesz"))),
                 react_1.default.createElement("div", { className: "block" },
-                    react_1.default.createElement("label", { htmlFor: "d-limit", className: "block text-xs font-semibold text-[#d52f36] dark:text-[#ff6870]" }, "Kamion max. t\u00F6mege (kg)"),
-                    react_1.default.createElement("input", { id: "d-limit", type: "text", inputMode: "numeric", autoComplete: "off", pattern: "[0-9]*", placeholder: "Nincs megadva", value: limitStr, onChange: (e) => { const value = e.target.value; if (/^\d*$/.test(value)) setLimitStr(value); }, className: `mt-1.5 block min-h-[45px] w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums focus:border-[#5865d8] focus:outline-none ${inputBg}`, style: { color: isDark ? "#f0f0f4" : "#1d1d22", WebkitTextFillColor: isDark ? "#f0f0f4" : "#1d1d22", opacity: 1 } })),
+                    react_1.default.createElement("label", { htmlFor: `${idPrefix}-limit`, className: "block text-xs font-semibold text-[#d52f36] dark:text-[#ff6870]" }, "Kamion max. t\u00F6mege (kg)"),
+                    react_1.default.createElement("input", { id: `${idPrefix}-limit`, type: "text", inputMode: "numeric", autoComplete: "off", pattern: "[0-9]*", placeholder: "Nincs megadva", value: limitStr, onChange: (e) => { const value = e.target.value; if (/^\d*$/.test(value)) setLimitStr(value); }, className: `mt-1.5 block min-h-[45px] w-full rounded-xl border px-3 py-2 text-sm font-bold tabular-nums focus:border-[#5865d8] focus:outline-none ${inputBg}`, style: { color: isDark ? "#f0f0f4" : "#1d1d22", WebkitTextFillColor: isDark ? "#f0f0f4" : "#1d1d22", opacity: 1 } })),
                 react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                     "Marad\u00E9k eloszt\u00E1sa",
-                    react_1.default.createElement("select", { id: "d-dist", value: activeDist, onChange: (e) => setDist(e.target.value), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` }, distOptions.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))))),
+                    react_1.default.createElement("select", { id: `${idPrefix}-dist`, value: activeDist, onChange: (e) => setDist(e.target.value), className: `mt-1.5 block min-h-[45px] w-full cursor-pointer rounded-xl border px-3 py-2 text-sm font-medium focus:border-[#5865d8] focus:outline-none ${inputBg}` }, distOptions.map((o) => (react_1.default.createElement("option", { key: o.value, value: o.value }, o.label)))))),
             react_1.default.createElement("div", { className: `mb-3.5 rounded-xl px-3.5 py-3 text-[11px] leading-[1.8] ${isDark ? 'bg-[#252630] text-[#a0a1af]' : 'bg-[#f5f5f7] text-[#757784]'}` },
                 "Term\u00E9k: ",
                 rec.title,
@@ -2043,7 +2045,7 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
                         ". rekesz"),
                     react_1.default.createElement("label", { className: "block text-xs font-semibold" },
                         react_1.default.createElement("span", { className: "kall-required-label" }, "Kapacit\u00E1s (L)"),
-                        react_1.default.createElement("input", { id: `d-l-${i}`, type: "number", min: 0, max: 1000000, step: 1, inputMode: "numeric", value: liters[i], onChange: (e) => {
+                        react_1.default.createElement("input", { id: `${idPrefix}-l-${i}`, type: "number", min: 0, max: 1000000, step: 1, inputMode: "numeric", value: liters[i], onChange: (e) => {
                                 const next = [...liters];
                                 next[i] = e.target.value;
                                 setLiters(next);
@@ -2108,12 +2110,12 @@ function DenaturedTruckPanel({ globalResetKey, isDark, onBack, onSaveRecord, }) 
                                 ? entry.actualVal - entry.plannedKg
                                 : null;
                             return (react_1.default.createElement("div", { key: entry.key, className: `flex flex-wrap items-center justify-between gap-2 border-b py-[7px] text-xs ${lineBorder}` },
-                                react_1.default.createElement("label", { htmlFor: `d-ing-${entry.key}`, className: `min-w-0 font-medium ${entry.key !== 'bitrex' || rec.bitrex > 0 ? 'kall-required-label' : ''}` }, entry.label),
+                                react_1.default.createElement("label", { htmlFor: `${idPrefix}-ing-${entry.key}`, className: `min-w-0 font-medium ${entry.key !== 'bitrex' || rec.bitrex > 0 ? 'kall-required-label' : ''}` }, entry.label),
                                 react_1.default.createElement("div", { className: "flex flex-col items-end" },
                                     react_1.default.createElement("div", { className: "flex items-center gap-2.5" },
                                         react_1.default.createElement("b", { className: "whitespace-nowrap tabular-nums" }, entry.plannedKg !== null ? `${(0, truckCalculations_1.formatIntHu)(entry.plannedKg)} kg` : '— kg'),
                                         react_1.default.createElement("div", { className: `flex w-[124px] items-center gap-1 rounded-lg border px-2 transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                            react_1.default.createElement("input", { id: `d-ing-${entry.key}`, type: "number", inputMode: "decimal", step: "any", min: 0, placeholder: "0", "aria-label": `${entry.label} tényleges töltött súly (kg)`, value: actualIngWeights[entry.key], onChange: (e) => setActualIngWeights((prev) => ({
+                                            react_1.default.createElement("input", { id: `${idPrefix}-ing-${entry.key}`, type: "number", inputMode: "decimal", step: "any", min: 0, placeholder: "0", "aria-label": `${entry.label} tényleges töltött súly (kg)`, value: actualIngWeights[entry.key], onChange: (e) => setActualIngWeights((prev) => ({
                                                     ...prev,
                                                     [entry.key]: e.target.value,
                                                 })), className: "h-[30px] w-full min-w-0 bg-transparent text-right text-xs font-bold tabular-nums focus:outline-none" }),
@@ -3676,6 +3678,8 @@ const LAUNCHER_ITEMS = [
 function TruckLoadingCalc({ globalResetKey, isDark }) {
     const [viewMode, setViewMode] = (0, react_1.useState)('calculator');
     const [showSecondTruck, setShowSecondTruck] = field('layout','showSecondTruck',false);
+    const [truck1Mode, setTruck1Mode] = field('layout','truck1Mode','normal');
+    const [truck2Mode, setTruck2Mode] = field('layout','truck2Mode','normal');
     const [records, setRecords] = (0, react_1.useState)([]);
     const [archiveRecords, setArchiveRecords] = (0, react_1.useState)(null);
     const [storageError, setStorageError] = (0, react_1.useState)('');
@@ -3735,20 +3739,9 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
             showArchive && react_1.default.createElement("div", { className: "pt-2 pb-6" }, archiveRecords
                 ? react_1.default.createElement(SavedLoadingsTable_1.SavedLoadingsTable, { records: archiveRecords, isDark: isDark, isArchive: true, onBack: () => openView('calculator') })
                 : !storageError && react_1.default.createElement("p", { role: 'status', className: `text-sm ${mutedText}` }, 'Archívum betöltése…')),
-            react_1.default.createElement("div", { className: viewMode === 'denat' ? 'block pt-2 pb-6' : 'hidden' },
-                react_1.default.createElement(DenaturedTruckPanel_1.DenaturedTruckPanel, { globalResetKey: globalResetKey, isDark: isDark, onBack: () => openView('calculator'), onSaveRecord: handleSaveRecord })),
             isRefSection && (react_1.default.createElement("div", { className: "pt-2 pb-6" },
                 react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: viewMode, isDark: isDark, onBack: () => openView('calculator') }))),
             react_1.default.createElement("div", { className: viewMode === 'calculator' ? 'block pt-1' : 'hidden' },
-                react_1.default.createElement("div", { className: "mb-4" }, (() => {
-                    const denatItem = LAUNCHER_ITEMS[0];
-                    return (react_1.default.createElement("button", { type: "button", onClick: () => openView(denatItem.id), className: `flex min-h-[80px] w-full cursor-pointer items-center gap-4 rounded-[16px] border px-4 py-3 text-left shadow-[0_2px_4px_rgba(25,34,71,0.02),0_10px_28px_rgba(25,34,71,0.04)] transition-all active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${panelClass}` },
-                        react_1.default.createElement("span", { "aria-hidden": "true", className: `grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[14px] text-[27px] ${softBg}` }, denatItem.icon),
-                        react_1.default.createElement("span", { className: "min-w-0 flex-1" },
-                            react_1.default.createElement("strong", { className: "block truncate text-[19px] font-semibold" }, denatItem.title),
-                            react_1.default.createElement("small", { className: `block truncate text-[13px] font-normal ${mutedText}` }, denatItem.subtitle)),
-                        react_1.default.createElement("span", { "aria-hidden": "true", className: `ml-auto text-sm font-semibold ${mutedText}` }, "\u2192")));
-                })()),
                 react_1.default.createElement("div", { className: "kall-log-actions" },
                     react_1.default.createElement("button", { type: "button", className: "kall-shift-log", onClick: () => openView('table') }, `Mentett töltések műszaknapló (${records.length})`),
                     react_1.default.createElement("button", { type: "button", disabled: records.length === 0, onClick: () => window.KallExcelCopySaved(records,false), className: "kall-log-copy min-h-[40px] rounded-[10px] bg-green-700 px-3 py-2 text-xs font-bold text-white" }, "Másolás Excelbe…")),
@@ -3764,9 +3757,21 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                             className: `min-h-[44px] min-w-[82px] rounded-[9px] px-3 text-sm font-bold transition-colors ${showSecondTruck === (number === 2) ? (isDark ? 'bg-[#5865d8] text-white' : 'bg-white text-[#343e90] shadow-sm') : (isDark ? 'text-[#c3c7ee]' : 'text-[#5865d8]')}`
                         }, number === 1 ? "1 kamion" : "2 kamion")))),
                 react_1.default.createElement("div", { className: `grid grid-cols-1 items-start gap-5 ${showSecondTruck ? 'min-[820px]:grid-cols-2 min-[820px]:gap-4' : ''}` },
-                    react_1.default.createElement(SingleTruckCalculator_1.SingleTruckCalculator, { truckNum: 1, globalResetKey: globalResetKey, isDark: isDark, onSaveRecord: handleSaveRecord }),
-                    react_1.default.createElement("div", { className: showSecondTruck ? 'min-w-0' : 'hidden', "aria-hidden": !showSecondTruck },
-                        react_1.default.createElement(SingleTruckCalculator_1.SingleTruckCalculator, { truckNum: 2, globalResetKey: globalResetKey, isDark: isDark, onSaveRecord: handleSaveRecord }))),
+                    [1, 2].map((truckNum) => {
+                        const mode = truckNum === 1 ? truck1Mode : truck2Mode;
+                        const setMode = truckNum === 1 ? setTruck1Mode : setTruck2Mode;
+                        const denat = mode === 'denat';
+                        const visible = truckNum === 1 || showSecondTruck;
+                        return react_1.default.createElement("div", { key: truckNum, className: visible ? "min-w-0 space-y-3" : "hidden", "aria-hidden": !visible },
+                            react_1.default.createElement("div", { className: `rounded-[16px] border p-3 ${panelClass}` },
+                                react_1.default.createElement("div", { className: "mb-2 text-sm font-bold" }, `${truckNum}. kamion · Töltés típusa`),
+                                react_1.default.createElement("div", { role: "group", "aria-label": `${truckNum}. kamion töltési módja`, className: `grid grid-cols-2 gap-1 rounded-xl p-1 ${softBg}` },
+                                    [["normal","Normál"],["denat","Denaturált"]].map(([value,label]) => react_1.default.createElement("button", { key: value, type: "button", "aria-pressed": denat === (value === "denat"), onClick: () => setMode(value), className: `min-h-[40px] rounded-lg px-2 py-2 text-sm font-bold transition-colors ${denat === (value === "denat") ? (isDark ? "bg-[#5865d8] text-white" : "bg-white text-[#343e90] shadow-sm") : ""}` },label)))),
+                            react_1.default.createElement("div", { className: denat ? "hidden" : "min-w-0", "aria-hidden": denat },
+                                react_1.default.createElement(SingleTruckCalculator_1.SingleTruckCalculator, { truckNum, globalResetKey, isDark, onSaveRecord: handleSaveRecord })),
+                            react_1.default.createElement("div", { className: denat ? "min-w-0" : "hidden", "aria-hidden": !denat },
+                                react_1.default.createElement(DenaturedTruckPanel_1.DenaturedTruckPanel, { truckNum, globalResetKey, isDark, onSaveRecord: handleSaveRecord })));
+                    })),
                 react_1.default.createElement("div", { className: "mt-5 grid grid-cols-1 gap-2.5 md:grid-cols-3" }, LAUNCHER_ITEMS.slice(1).map((item) => (react_1.default.createElement("button", { key: item.id, type: "button", onClick: () => openView(item.id), className: `flex min-h-[62px] w-full cursor-pointer items-center gap-3 rounded-[16px] border px-4 py-3 text-left shadow-[0_2px_4px_rgba(25,34,71,0.02),0_10px_28px_rgba(25,34,71,0.04)] transition-all active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${panelClass}` },
                     react_1.default.createElement("span", { "aria-hidden": "true", className: `grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] text-base ${softBg}` }, item.icon),
                     react_1.default.createElement("span", { className: "min-w-0 flex-1" },
