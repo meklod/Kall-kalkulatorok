@@ -1288,7 +1288,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const ready = revisions[sheet] !== undefined;
     const [copied,setCopied] = react_1.useState(false);
     const [backwash,setBackwash] = react_1.useState('500');
-    const [duplexRegeneration,setDuplexRegeneration] = react_1.useState('150');
+    const duplexKeys = ['Ioncserélő · F171/Regenerálás (m³)','Ioncserélő · F172/Regenerálás (m³)'];
+    const duplexFields = drafts[sheet] || {};
+    const commonDuplex = duplexFields[duplexKeys[0]];
+    const duplexRegeneration = String(duplexFields.duplexRegeneration ?? (
+        commonDuplex !== undefined && commonDuplex === duplexFields[duplexKeys[1]] && /^\d+(?:[.,]\d+)?$/.test(String(commonDuplex)) ? commonDuplex : '150'
+    ));
+    function setDuplexRegeneration(value) {
+        setDrafts(old=>({...old,[sheet]:{...old[sheet],duplexRegeneration:value,[duplexKeys[0]]:value,[duplexKeys[1]]:value}}));
+    }
     const [triplexRegeneration,setTriplexRegeneration] = react_1.useState('150');
     const backwashValue = backwash.trim();
     const duplexRegenerationValue = duplexRegeneration.trim();
@@ -1353,6 +1361,10 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const pressureRO = values.pressureRO || (importing?waterPhoto.ro:null) || (day?'1':'2');
     const columnKeys = {};
     async function save() {
+        if (values.duplexRegeneration !== undefined && !/^\d+(?:[.,]\d+)?$/.test(duplexRegenerationValue)) {
+            setMessage('Adj meg egy érvényes, nem negatív duplex regenerálási értéket.');
+            return;
+        }
         if (day && hardnessInputs.some(input=>values[input.rawKey]?.trim() && !values[input.key])) {
             setMessage('Ellenőrizd a beírt EDTA-fogyást.');
             return;
@@ -1614,8 +1626,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 type:'text',inputMode:'decimal',value:backwash,disabled:busy,
                 onChange:e=>{setBackwash(e.target.value);setMessage('');}
             })),
-            h('label',null,'Duplex ioncserélők regenerálása (m³)',h('input',{
-                type:'text',inputMode:'decimal',value:duplexRegeneration,disabled:busy,
+            h('label',null,'Duplex ioncserélők közös regenerálási értéke (m³)',h('input',{
+                type:'text',inputMode:'decimal',value:duplexRegeneration,disabled:!ready||busy,
                 onChange:e=>{setDuplexRegeneration(e.target.value);setMessage('');}
             })),
             h('label',null,'Triplex ioncserélők regenerálása (m³)',h('input',{
