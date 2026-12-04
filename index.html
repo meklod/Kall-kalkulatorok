@@ -1,4 +1,4 @@
-<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kall üzemi kalkulátorok</title><script id="kall-wheel-protection">/* Numerikus mezők véletlen görgős módosításának tiltása. */
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kalkulátorok</title><script id="kall-wheel-protection">/* Numerikus mezők véletlen görgős módosításának tiltása. */
 (function(){
   document.addEventListener('wheel',function(event){
     var active=document.activeElement;
@@ -8,7 +8,7 @@
     }
   },{capture:true,passive:false});
 })();
-</script><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg"><link rel="apple-touch-icon" href="./kall-app-icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KALL"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
+</script><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg"><link rel="apple-touch-icon" href="./kall-app-icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalkulátorok"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
 MIT License
 
 Copyright (c) Facebook, Inc. and its affiliates.
@@ -983,7 +983,7 @@ function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.al
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:999999;background:#111827;display:grid;place-items:center;padding:20px;color:white;font:16px system-ui';
- panel.innerHTML='<form style="width:100%;max-width:360px;background:#202938;padding:28px;border-radius:18px;box-sizing:border-box"><h1 style="font-size:24px;font-weight:700;margin:0 0 20px">Kall üzemi kalkulátorok</h1><label for="kall-password">Jelszó</label><input id="kall-password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:12px;margin:8px 0 16px;border-radius:8px;background:white;color:#111827;box-sizing:border-box"><button type="submit" style="width:100%;padding:12px;border-radius:8px;background:#b91c1c;color:white;font-weight:700">Belépés</button><p role="alert" style="margin-top:12px;color:#fecaca"></p></form>';
+ panel.innerHTML='<form style="width:100%;max-width:360px;background:#202938;padding:28px;border-radius:18px;box-sizing:border-box"><h1 style="font-size:24px;font-weight:700;margin:0 0 20px">Kalkulátorok</h1><label for="kall-password">Jelszó</label><input id="kall-password" type="password" required autocomplete="current-password" style="display:block;width:100%;padding:12px;margin:8px 0 16px;border-radius:8px;background:white;color:#111827;box-sizing:border-box"><button type="submit" style="width:100%;padding:12px;border-radius:8px;background:#b91c1c;color:white;font-weight:700">Belépés</button><p role="alert" style="margin-top:12px;color:#fecaca"></p></form>';
  document.body.append(panel);const form=panel.querySelector('form'),input=panel.querySelector('input'),button=panel.querySelector('button'),msg=panel.querySelector('p');
  form.onsubmit=async e=>{e.preventDefault();button.disabled=true;msg.textContent='';try{const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password:input.value}),cache:'no-store'});if(!response.ok){msg.textContent=response.status===401?'Hibás jelszó.':'A belépés nem elérhető.';return;}const data=await response.json();if(!data.token)throw Error();kallToken=data.token;input.value='';panel.remove();resolve();}catch{msg.textContent='Kapcsolati hiba.';}finally{button.disabled=false;}};
  });
@@ -1727,7 +1727,7 @@ function App() {
                     ? 'mx-auto mt-10 flex max-w-[1280px] flex-wrap items-center justify-between gap-4 border-t px-5 pt-6 text-xs sm:px-8'
                     : 'mt-14 flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-xs'} ${isDark ? 'border-[#ffffff12] text-[#a0a1af]' : 'border-[#E2E8F0] text-[#64748B]'}` },
                 react_1.default.createElement("div", null,
-                    react_1.default.createElement("strong", { className: `font-semibold ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "KALL Ingredients"),
+                    react_1.default.createElement("strong", { className: `font-semibold ${isDark ? 'text-[#f0f0f4]' : 'text-[#0F172A]'}` }, "Kalkulátorok"),
                     ' ',
                     "\u00B7 \u00DCzemi sz\u00E1m\u00EDt\u00E1sok"),
                 react_1.default.createElement("div", null, "K\u00E9sz\u00EDtette: N\u00E9meth Mikl\u00F3s")))));
