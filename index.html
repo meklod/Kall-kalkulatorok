@@ -1848,7 +1848,7 @@ function App() {
 const React = require("react");
 const {sourceTankGrades} = require("../utils/truckCalculations");
 const h = React.createElement;
-exports.TankPicker = function TankPicker({id, value, onSelect, isDark}) {
+exports.TankPicker = function TankPicker({id, nextFieldId, value, onSelect, isDark}) {
     const dialog = React.useRef(null);
     const closing = React.useRef(false);
     function openPicker() {
@@ -1875,6 +1875,7 @@ exports.TankPicker = function TankPicker({id, value, onSelect, isDark}) {
     const choose = number => {
         onSelect(number);
         closePicker();
+        if (number) document.getElementById(nextFieldId)?.focus();
     };
     return h(React.Fragment, null,
         h("button", {id, type:"button", className:"kall-tank-trigger", "aria-haspopup":"dialog",
@@ -2246,7 +2247,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement(TankPicker, { id: `${idPrefix}-tank`, value: sourceTank, isDark, onSelect: setSourceTank }))))),
+                            react_1.default.createElement(TankPicker, { id: `${idPrefix}-tank`, nextFieldId: `${idPrefix}-product`, value: sourceTank, isDark, onSelect: setSourceTank }))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
@@ -3496,7 +3497,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                             react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border border-transparent px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                react_1.default.createElement(TankPicker, { id: `t${truckNum}-tank`, value: sourceTank, isDark, onSelect: number => { setSourceTank(number); const grade = gradeForTank(number); if (grade !== undefined) setGrade(grade); } })))))),
+                                react_1.default.createElement(TankPicker, { id: `t${truckNum}-tank`, nextFieldId: `t${truckNum}-l-0`, value: sourceTank, isDark, onSelect: number => { setSourceTank(number); const grade = gradeForTank(number); if (grade !== undefined) setGrade(grade); } })))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
