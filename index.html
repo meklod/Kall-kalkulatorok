@@ -2162,7 +2162,12 @@ exports.TankInput = function TankInput({id, nextFieldId, value, onSelect}) {
     const [prefix, setPrefix] = React.useState(null);
     function change(event) {
         const text = event.target.value;
-        if (!numbers.some(number => number.startsWith(text))) return;
+        if (!numbers.some(number => number.startsWith(text))) {
+            setPrefix(null);
+            if (value) onSelect('');
+            window.alert("Ez a tartály nem választható!\n\nElérhető forrástartályok: " + numbers.slice().sort((a,b)=>Number(a)-Number(b)).join(", ") + ".\n\nKérlek, válassz a felsorolt tartályok közül.");
+            return;
+        }
         if (sourceTankGrades.has(text)) {
             setPrefix(null);
             onSelect(text);
