@@ -8,7 +8,7 @@
     }
   },{capture:true,passive:false});
 })();
-</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
+</script><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg"><link rel="apple-touch-icon" href="./kall-app-icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KALL"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
 MIT License
 
 Copyright (c) Facebook, Inc. and its affiliates.
@@ -864,6 +864,16 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
   @keyframes kall-loading-modal-out { from { transform:translateY(0); } to { transform:translateY(100%); } }
 }
 @media(prefers-reduced-motion:reduce) { .kall-loading-modal[open], .kall-loading-modal::backdrop, .kall-loading-modal.kall-loading-modal-closing, .kall-loading-modal.kall-loading-modal-closing::backdrop { animation:none; } }
+</style><style id="kall-push-style">
+.kall-push-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,440px);max-width:92vw;max-height:90dvh;box-sizing:border-box;padding:20px;border:1px solid #ffffff25;border-radius:24px;background:#1e1f28;color:#f0f0f4;box-shadow:0 20px 70px #0005;font:14px/1.5 system-ui;overflow:auto}
+.kall-push-dialog::backdrop{background:#11182766;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.kall-push-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:18px}
+.kall-push-dialog .kp-close{font-size:24px;border-radius:50%;width:36px;height:36px;background:#3e404b;line-height:1}
+.kall-push-dialog .kp-status{padding:10px 12px;border-radius:12px;background:#ffffff0b;margin:14px 0}
+.kall-push-dialog .kp-actions{display:grid;gap:8px}
+.kall-push-dialog .kp-actions button{background:#3659b5;color:white;padding:11px 14px;border-radius:12px;font-weight:650;cursor:pointer}
+.kall-push-dialog .kp-actions .kp-test{background:#237348}.kall-push-dialog .kp-actions .kp-disable{background:#3e404b}
+.kall-push-dialog button:disabled{opacity:.42;cursor:not-allowed}
 </style></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
 (function(){
 const session='';
@@ -986,6 +996,68 @@ async function api(body){
  if(!response.ok){const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;}
  return response.json();
 }
+
+window.KallPush=(()=>{
+ const supported=()=>location.protocol==='https:'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ const ready=supported()?navigator.serviceWorker.register('./kall-sw.js',{scope:'./',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+ let chain=Promise.resolve();
+ async function request(body){
+  const res=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+kallToken},body:JSON.stringify(body),cache:'no-store',keepalive:true});
+  if(!res.ok)throw Error(res.status===401?'Jelentkezz be újra.':'Az értesítési szerver nem érhető el.');
+  const result=await res.json();
+  if(result.ok===false)throw Error(body.op==='test'?'A próbaértesítést a push szolgáltatás nem fogadta el.':'Az értesítési beállítás nem menthető.');
+  return result;
+ }
+ function queue(body){
+  const call=chain.catch(()=>{}).then(()=>request(body));chain=call;return call;
+ }
+ const fail=()=>window.alert('A telefonos értesítés szinkronizálása nem sikerült. A helyi számláló működik, de ne hagyatkozz a telefonos jelzésre!');
+ function start(truck,comp,t){return queue({op:'start',truck,comp,id:t.id,end:t.end,tank:t.tank,trip:t.trip}).catch(fail);}
+ function cancel(truck,comp,t){if(!t||!t.tank)return;return queue({op:'cancel',truck,comp,id:t.id,trip:t.trip||'',tank:t.tank}).catch(fail);}
+ function keyBytes(s){const x=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(x,c=>c.charCodeAt(0));}
+ async function open(){
+  if(document.getElementById('kall-push-dialog'))return;
+  const dialog=document.createElement('dialog');dialog.id='kall-push-dialog';dialog.className='kall-push-dialog';
+  dialog.innerHTML='<header><strong>Telefonos értesítések</strong><button type="button" class="kp-close" aria-label="Bezárás">×</button></header><p>A visszaszámláló lejáratakor jelzést kapsz ezen az eszközön, akár lezárt képernyőnél is. A jelzés tájékoztató jellegű, nem helyettesíti az üzemi ellenőrzést.</p><p class="kp-status" role="status">Kapcsolat ellenőrzése…</p><div class="kp-actions"><button type="button" class="kp-enable" disabled>Értesítések bekapcsolása</button><button type="button" class="kp-test" disabled>Próbaértesítés küldése</button><button type="button" class="kp-disable" disabled>Kikapcsolás ezen az eszközön</button></div>';
+  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('.kp-close').onclick=()=>dialog.close();dialog.showModal();
+  const status=dialog.querySelector('.kp-status'),enable=dialog.querySelector('.kp-enable'),test=dialog.querySelector('.kp-test'),disable=dialog.querySelector('.kp-disable');
+  const message=t=>{status.textContent=t;};
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){message('iPhone-on: Safari → Megosztás → Főképernyőhöz adás, majd nyisd meg a KALL ikonjáról.');return;}
+  if(!supported()){message('Ez a böngésző nem támogatja a webes push értesítéseket.');return;}
+  let reg,key,sub;
+  function showState(){
+   if(Notification.permission==='denied'){message('Az értesítés le van tiltva. Engedélyezd a telefon vagy böngésző beállításaiban.');enable.disabled=true;test.disabled=true;disable.disabled=!sub;return;}
+   message(sub?'A készülék fel van iratkozva. Küldj próbaértesítést!':'Az értesítések még nincsenek bekapcsolva.');
+   enable.textContent=sub?'Újracsatlakoztatás':'Értesítések bekapcsolása';enable.disabled=false;test.disabled=!sub;disable.disabled=!sub;
+  }
+  try{
+   reg=await Promise.race([ready,new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
+   if(!reg)throw Error('A webalkalmazás még nem települt. Frissítsd az oldalt.');
+   key=keyBytes((await request({op:'config'})).publicKey);
+   sub=await reg.pushManager.getSubscription();showState();
+  }catch(e){message(e.message);return;}
+  enable.onclick=async()=>{
+   enable.disabled=true;message('Engedélyezés folyamatban…');
+   try{
+    // Subscribe directly from the user gesture, as required by iOS.
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    await request({op:'subscribe',subscription:sub.toJSON()});
+    showState();message('Értesítések bekapcsolva ezen az eszközön. Küldj próbaértesítést!');
+   }catch(e){showState();message('Nem sikerült bekapcsolni: '+e.message);}
+  };
+  test.onclick=async()=>{
+   test.disabled=true;message('Próbaértesítés küldése…');
+   try{await request({op:'subscribe',subscription:sub.toJSON()});await request({op:'test',endpoint:sub.endpoint});message('A push szolgáltató elfogadta a próbaértesítést. Ellenőrizd az értesítéseidet.');}
+   catch(e){message(e.message);}finally{test.disabled=!sub;}
+  };
+  disable.onclick=async()=>{
+   disable.disabled=true;try{await request({op:'unsubscribe',endpoint:sub.endpoint});await sub.unsubscribe();sub=null;showState();message('Értesítések kikapcsolva ezen az eszközön.');}catch(e){showState();message(e.message);}
+  };
+ }
+ return {open,start,cancel};
+})();
+
 function slot(name){
  if(!slots.has(name))slots.set(name,{fields:{},rev:0,dirty:false,busy:false,saved:false,entry:null});
  return slots.get(name);
@@ -3034,7 +3106,10 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
         }
         const now = Date.now();
         setLoadingNow(now);
-        setLoadingTimers(prev => prev[i] && prev[i].end > now ? prev : ({...prev, [i]: {end: now + durationMs, tank, trip: tripNumber.trim()}}));
+        if (loadingTimers[i] && loadingTimers[i].end > now) return;
+        const timer = {id: crypto.randomUUID(), end: now + durationMs, tank, trip: tripNumber.trim()};
+        setLoadingTimers(prev => ({...prev, [i]: timer}));
+        window.KallPush.start(truckNum, i, timer);
     };
     const [compCount, setCompCount] = field('truck'+truckNum,'compCount',1);
     const [maxWeightStr, setMaxWeightStr] = field('truck'+truckNum,'maxWeightStr','');
@@ -3047,6 +3122,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const grade = lockedGrade ?? storedGrade;
     const [savedNotice, setSavedNotice] = (0, react_1.useState)('idle');
     const handleReset = () => {
+        for (const [i,timer] of Object.entries(loadingTimers)) window.KallPush.cancel(truckNum, Number(i), timer);
         setLoadingTimers({});
         setSavedNotice('idle');
         setTripNumber('');
@@ -3419,7 +3495,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                     : 'w-full min-[420px]:w-[270px] min-[420px]:text-right'}` },
                                 react_1.default.createElement("div", { className: "flex items-end gap-2" },
                                     react_1.default.createElement("div", { className: "shrink-0 flex flex-col gap-1" },
-                                        react_1.default.createElement("button", { type: "button", className: "rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white disabled:opacity-60", id: `t${truckNum}-start-loading-${i}`, onClick: () => { if (visibleTimer && visibleTimer.end > Date.now()) { setLoadingTimers(prev => { const copy = {...prev}; delete copy[i]; return copy; }); } else { startLoadingTimer(i); } } }, visibleTimer && visibleTimer.end > loadingNow ? "Töltés leállítása" : "Töltés indítása"),
+                                        react_1.default.createElement("button", { type: "button", className: "rounded-md bg-[#3659b5] px-2 py-1.5 text-[11px] font-semibold leading-tight text-white disabled:opacity-60", id: `t${truckNum}-start-loading-${i}`, onClick: () => { if (visibleTimer && visibleTimer.end > Date.now()) { window.KallPush.cancel(truckNum,i,visibleTimer); setLoadingTimers(prev => { const copy = {...prev}; delete copy[i]; return copy; }); } else { startLoadingTimer(i); } } }, visibleTimer && visibleTimer.end > loadingNow ? "Töltés leállítása" : "Töltés indítása"),
                                         visibleTimer && react_1.default.createElement("span", { role: "status", className: "text-[24px] leading-none font-bold tabular-nums text-center" }, visibleTimer.end > loadingNow ? formatLoadingTime(visibleTimer.end - loadingNow) : "00:00")),
                                     react_1.default.createElement("div", { className: "min-w-0 flex-1" },
                                 react_1.default.createElement("label", { htmlFor: `t${truckNum}-actual-${i}`, className: `kall-required-label mb-1 block font-semibold ${compact ? 'text-[12px]' : 'text-[12px]'} ${mutedText}` }, "T\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAly"),
@@ -3432,6 +3508,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                                             setActualLoadedWeights(next);
                                             const raw = e.target.value.trim();
                                             if (raw !== "" && Number.isFinite(Number(raw)) && Number(raw) >= 0) {
+                                                if (loadingTimers[i] || String(actualLoadedWeights[i]??"").trim()==="") window.KallPush.cancel(truckNum,i,loadingTimers[i]||{tank:sourceTank.trim(),trip:tripNumber.trim()});
                                                 setLoadingTimers(prev => {
                                                     if (!prev[i]) return prev;
                                                     const cleared = {...prev};
@@ -3813,6 +3890,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                         react_1.default.createElement("div", { className: `hidden text-[15px] sm:block ${isDark ? 'text-[#a0a1af]' : 'text-[#757784]'}` }, "\u00DCzemi t\u00F6lt\u00E9si kalkul\u00E1tor"))),
                 react_1.default.createElement("div", { className: "flex flex-wrap items-center gap-2" },
 
+                    react_1.default.createElement("button", { type: "button", onClick: () => window.KallPush.open(), className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold sm:text-xs ${panelClass}` }, "🔔 Értesítések"),
                     react_1.default.createElement("button", { type: "button", onClick: () => openView('archive'), "aria-pressed": showArchive, className: `min-h-[39px] cursor-pointer rounded-[11px] border px-3 py-2 text-[11px] font-semibold transition-colors sm:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865d8] ${showArchive ? 'border-[#5865d8] bg-[#5865d8] text-white' : panelClass}` }, 'Archívum'))),
             storageError && react_1.default.createElement("p", { role: 'alert', className: `pb-3 text-sm ${mutedText}` }, storageError),
             logModal && window.ReactDOM.createPortal(
