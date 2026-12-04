@@ -613,9 +613,9 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
         check = add(label,'input'); check.type = 'checkbox';
         label.append(' ' + (record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || (i+1)+'. tétel'));
       }
-      if (archive) add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + record.savedAt);
+      if (!bulk) add(group,'legend',(record.tripNumber || 'Hiányzó járatszám') + ' · ' + (record.savedAt || ''));
       const date = archive ? null : add(add(group,'label','Töltés dátuma'),'input');
-      if (date) { date.type = 'date'; date.value = bulk ? savedDate(record) : today.format(new Date()); }
+      if (date) { date.type = 'date'; date.value = savedDate(record) || (bulk ? '' : today.format(new Date())); }
       const choices = branches.filter(([col]) => ['I','J'].includes(col) === (record.truckNum === 'denat'));
       const tank = String(record.sourceTank ?? '').trim();
       // Accept full plant IDs and the three-digit tank numbers entered on the form.
@@ -3033,7 +3033,7 @@ function SavedLoadingsTable({ records, isDark, isArchive = false, onBack, onDele
                         react_1.default.createElement("th", { className: `border-b px-4 py-3 text-right font-semibold whitespace-nowrap ${isMultiCompartment ? 'border-l' : ''} ${lineBorder} ${headBg}` }, "T\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAly (kg)"),
                         react_1.default.createElement("th", { className: `border-b px-4 py-3 text-right font-semibold whitespace-nowrap ${lineBorder} ${headBg}` }, "Tervezett (kg)"),
                         hasAnyIngredients && (react_1.default.createElement("th", { className: `border-b border-l px-4 py-3 font-semibold whitespace-nowrap ${lineBorder} ${headBg}` }, "\u00D6sszetev\u0151k t\u00E9nyleges (kg)")),
-                        !isArchive && react_1.default.createElement("th", { className: `border-b px-4 py-3 text-right font-semibold whitespace-nowrap ${lineBorder} ${headBg}` }, "M\u0171velet"))),
+                        react_1.default.createElement("th", { className: `border-b px-4 py-3 text-right font-semibold whitespace-nowrap ${lineBorder} ${headBg}` }, "M\u0171velet"))),
                 react_1.default.createElement("tbody", null, records.map((r, index) => {
                     return (react_1.default.createElement("tr", { key: r.archiveKey, className: `transition-colors ${isDark ? 'hover:bg-[#2b3049]/50' : 'hover:bg-[#eeeffc]/60'}` },
                         react_1.default.createElement("td", { className: `border-b px-4 py-3 ${lineBorder} ${mutedText}` }, records.length - index),
@@ -3074,8 +3074,9 @@ function SavedLoadingsTable({ records, isDark, isArchive = false, onBack, onDele
                                         formatKgDec(ingSum),
                                         " kg")))));
                         })())),
-                        !isArchive && react_1.default.createElement("td", { className: `border-b px-4 py-3 text-right whitespace-nowrap ${lineBorder}` },
-                            react_1.default.createElement("button", { type: "button", onClick: () => onDeleteRecord(r.archiveKey), "aria-label": `Sor törlése (${r.tripNumber || r.savedAt})`, className: `cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${isDark
+                        react_1.default.createElement("td", { className: `border-b px-4 py-3 text-right whitespace-nowrap ${lineBorder}` },
+                            react_1.default.createElement("button", { type: "button", onClick: () => window.KallExcelCopy(r), "aria-label": `Másolás Excelbe (${r.tripNumber || r.savedAt})`, className: "kall-row-excel-copy" }, "Másolás Excelbe"),
+                            !isArchive && react_1.default.createElement("button", { type: "button", onClick: () => onDeleteRecord(r.archiveKey), "aria-label": `Sor törlése (${r.tripNumber || r.savedAt})`, className: `cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${isDark
                                     ? 'border-[#ffffff15] bg-[#252630] text-[#f9abb2] hover:bg-[#442b31]'
                                     : 'border-[#1b1e30]/10 bg-[#f5f5f8] text-[#b7515b] hover:bg-[#fde9ea]'}` }, "T\u00F6rl\u00E9s"))));
                 }))))))));
@@ -5691,4 +5692,4 @@ html:not(.kall-theme-dark) body {
 .kall-target-compact .kall-target-timer button{width:100%;min-height:32px}
 .kall-target-compact .kall-target-weight-label{min-height:2.5em}
 .kall-target-weight input{box-sizing:border-box;min-width:0;max-width:100%}
-</style></body></html>
+</style><style id="kall-row-excel-copy-style">.kall-row-excel-copy{display:inline-flex;align-items:center;justify-content:center;min-height:32px;margin-right:6px;padding:5px 9px;border:1px solid #15803d;border-radius:8px;background:#15803d;color:white;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;touch-action:manipulation}.kall-row-excel-copy:hover{background:#166534}.kall-row-excel-copy:focus-visible{outline:2px solid #65a30d;outline-offset:2px}</style></body></html>
