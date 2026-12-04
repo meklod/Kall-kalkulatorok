@@ -8,7 +8,124 @@
     }
   },{capture:true,passive:false});
 })();
-</script><link rel="manifest" href="./manifest.webmanifest?v=4"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v4.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalkulátorok"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
+</script><script id="kall-global-modal-lock">
+(function(){
+    const stack=[];
+    let saved=null,observer=null,frame=0,lastTouch=null;
+    const viewport=window.visualViewport;
+    const root=document.documentElement;
+    const bodyKeys=['position','top','left','width','overflow','overscrollBehavior'];
+    const rootKeys=['overflow','overscrollBehavior','scrollBehavior'];
+    const capture=(el,keys)=>keys.map(key=>[key,el.style[key]]);
+    const restore=(el,items)=>{for(const [key,value] of items)el.style[key]=value;};
+    function topDialog(){return stack[stack.length-1];}
+    function position(){
+        if(!saved)return;
+        const w=viewport?.width||window.innerWidth,h=viewport?.height||window.innerHeight;
+        const x=viewport?.offsetLeft||0,y=viewport?.offsetTop||0;
+        const keyboard=window.innerHeight-h>100;
+        // Leave extra space for the iOS keyboard accessory bar.
+        const reserve=keyboard?44:0,usable=Math.max(1,h-reserve);
+        const d=topDialog();
+        if(!d)return;
+        for(const [name,value] of Object.entries({
+            '--kall-modal-x':x+w/2,'--kall-modal-y':y+usable/2,
+            '--kall-modal-width':Math.max(1,w-24),'--kall-modal-height':Math.max(1,usable-16)
+        }))d.style.setProperty(name,value+'px');
+        d.classList.toggle('kall-modal-keyboard',keyboard);
+    }
+    function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(position);}
+    function touchStart(e){const t=e.touches[0];lastTouch=t?{x:t.clientX,y:t.clientY}:null;}
+    function blockScroll(e){
+        const d=topDialog();if(!d)return;
+        let dx=e.deltaX||0,dy=e.deltaY||0,cx=e.clientX,cy=e.clientY;
+        if(e.type==='touchmove'){
+            const t=e.touches[0];if(!t)return;
+            cx=t.clientX;cy=t.clientY;
+            if(lastTouch){dx=lastTouch.x-cx;dy=lastTouch.y-cy;}
+            lastTouch={x:cx,y:cy};
+        }
+        let el=e.target instanceof Element?e.target:e.target?.parentElement;
+        const rect=d.getBoundingClientRect();
+        // Native dialog backdrops can report the dialog itself as the target.
+        const inside=el&&d.contains(el)&&cx>=rect.left&&cx<=rect.right&&cy>=rect.top&&cy<=rect.bottom;
+        if(inside){
+            for(;el&&d.contains(el);el=el.parentElement){
+                const css=getComputedStyle(el);
+                const vertical=/^(auto|scroll|overlay)$/.test(css.overflowY)&&el.scrollHeight>el.clientHeight+1;
+                const horizontal=/^(auto|scroll|overlay)$/.test(css.overflowX)&&el.scrollWidth>el.clientWidth+1;
+                const canY=vertical&&(dy>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:dy<0?el.scrollTop>0:true);
+                const canX=horizontal&&(dx>0?el.scrollLeft+el.clientWidth<el.scrollWidth-1:dx<0?el.scrollLeft>0:true);
+                if(Math.abs(dy)>=Math.abs(dx)?canY:canX)return;
+                if(el===d)break;
+            }
+        }
+        if(e.cancelable)e.preventDefault();
+    }
+    function sync(){
+        for(let i=stack.length-1;i>=0;i--){
+            const d=stack[i];
+            if(!d.isConnected||!d.open){
+                d.classList.remove('kall-modal-keyboard');
+                d.removeEventListener('close',sync);
+                stack.splice(i,1);
+            }
+        }
+        if(stack.length){position();return;}
+        if(!saved)return;
+        const state=saved;saved=null;
+        observer?.disconnect();observer=null;
+        cancelAnimationFrame(frame);
+        document.removeEventListener('touchstart',touchStart,true);
+        document.removeEventListener('touchmove',blockScroll,true);
+        document.removeEventListener('wheel',blockScroll,true);
+        window.removeEventListener('resize',schedule);
+        viewport?.removeEventListener('resize',schedule);
+        viewport?.removeEventListener('scroll',schedule);
+        restore(document.body,state.body);
+        restore(root,state.root.filter(([key])=>key!=='scrollBehavior'));
+        window.scrollTo(state.x,state.y);
+        root.style.scrollBehavior=state.root.find(([key])=>key==='scrollBehavior')[1];
+    }
+    function lock(){
+        if(saved)return;
+        const body=document.body,x=window.scrollX,y=window.scrollY;
+        saved={x,y,body:capture(body,bodyKeys),root:capture(root,rootKeys)};
+        Object.assign(body.style,{position:'fixed',top:-y+'px',left:-x+'px',width:'100%',overflow:'hidden',overscrollBehavior:'none'});
+        Object.assign(root.style,{overflow:'hidden',overscrollBehavior:'none',scrollBehavior:'auto'});
+        observer=new MutationObserver(sync);
+        observer.observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+        document.addEventListener('touchstart',touchStart,{capture:true,passive:true});
+        document.addEventListener('touchmove',blockScroll,{capture:true,passive:false});
+        document.addEventListener('wheel',blockScroll,{capture:true,passive:false});
+        window.addEventListener('resize',schedule);
+        viewport?.addEventListener('resize',schedule);
+        viewport?.addEventListener('scroll',schedule);
+    }
+    window.KallModal={open(d){
+        if(stack.includes(d)&&d.open)return;
+        lock();
+        stack.push(d);
+        d.addEventListener('close',sync);
+        position();
+        try{if(!d.open)d.showModal();}
+        catch(e){sync();throw e;}
+        schedule();
+    }};
+})();
+</script>
+<style id="kall-global-modal-viewport">
+dialog[open]{overscroll-behavior:contain}
+dialog.kall-modal-keyboard:not(.water-sdi-dialog){
+    position:fixed!important;inset:auto!important;margin:0!important;
+    left:var(--kall-modal-x)!important;top:var(--kall-modal-y)!important;
+    transform:translate(-50%,-50%)!important;
+    max-width:var(--kall-modal-width)!important;max-height:var(--kall-modal-height)!important;
+    animation:none!important;
+}
+dialog.kall-modal-keyboard .kall-loading-modal-inner{max-height:var(--kall-modal-height)!important}
+dialog.kall-modal-keyboard:not(.kall-loading-modal){overflow:auto!important}
+</style><link rel="manifest" href="./manifest.webmanifest?v=4"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v4.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalkulátorok"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
 MIT License
 
 Copyright (c) Facebook, Inc. and its affiliates.
@@ -720,7 +837,7 @@ window.KallIcons={};Object.keys(shapes).forEach(function(k){window.KallIcons[k]=
     }
     copy.onclick = copyEntries;
     dialog.addEventListener('close', () => dialog.remove());
-    document.body.append(dialog); dialog.showModal();
+    document.body.append(dialog); window.KallModal.open(dialog);
   }
   window.KallExcelCopy = record => copyAll([record]);
   window.KallExcelCopySaved = (records,isArchive) => isArchive ? openExport(records,'day') : copyAll(records);
@@ -1057,7 +1174,7 @@ window.KallPush=(()=>{
   if(document.getElementById('kall-push-dialog'))return;
   const dialog=document.createElement('dialog');dialog.id='kall-push-dialog';dialog.className='kall-push-dialog';
   dialog.innerHTML='<header><strong>Telefonos értesítések</strong><button type="button" class="kp-close" aria-label="Bezárás">×</button></header><p>A visszaszámláló lejáratakor jelzést kapsz ezen az eszközön, akár lezárt képernyőnél is. A jelzés tájékoztató jellegű, nem helyettesíti az üzemi ellenőrzést.</p><p class="kp-status" role="status">Kapcsolat ellenőrzése…</p><div class="kp-actions"><button type="button" class="kp-enable" disabled>Értesítések bekapcsolása</button><button type="button" class="kp-test" disabled>Próbaértesítés küldése</button><button type="button" class="kp-disable" disabled>Kikapcsolás ezen az eszközön</button></div>';
-  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('.kp-close').onclick=()=>dialog.close();dialog.showModal();
+  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('.kp-close').onclick=()=>dialog.close();window.KallModal.open(dialog);
   const status=dialog.querySelector('.kp-status'),enable=dialog.querySelector('.kp-enable'),test=dialog.querySelector('.kp-test'),disable=dialog.querySelector('.kp-disable');
   const message=t=>{status.textContent=t;};
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1331,63 +1448,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     react_1.useEffect(()=>{
         if(!sdiOpen) return;
         const dialog=sdiDialog.current;
-        const viewport=window.visualViewport;
-        // Freeze the page itself, including iOS Safari's touch scrolling.
-        const root=document.documentElement,body=document.body;
-        const scrollX=window.scrollX,scrollY=window.scrollY;
-        const bodyKeys=['position','top','left','width','overflow','overscrollBehavior'];
-        const rootKeys=['overflow','overscrollBehavior','scrollBehavior'];
-        const snapshot=(el,keys)=>keys.map(key=>[key,el.style[key]]);
-        const bodyBefore=snapshot(body,bodyKeys),rootBefore=snapshot(root,rootKeys);
-        Object.assign(body.style,{position:'fixed',top:-scrollY+'px',left:-scrollX+'px',width:'100%',overflow:'hidden',overscrollBehavior:'none'});
-        Object.assign(root.style,{overflow:'hidden',overscrollBehavior:'none',scrollBehavior:'auto'});
-        function blockSdiScroll(event){
-            // Only allow internal scrolling when the keyboard leaves too little room for the entire dialog.
-            if(dialog.contains(event.target) && dialog.scrollHeight>dialog.clientHeight+1) return;
-            if(event.cancelable) event.preventDefault();
-        }
-        document.addEventListener('touchmove',blockSdiScroll,{capture:true,passive:false});
-        document.addEventListener('wheel',blockSdiScroll,{capture:true,passive:false});
-        let frame=0;
-        function positionSdi() {
-            const width=viewport?.width || window.innerWidth;
-            const height=viewport?.height || window.innerHeight;
-            const left=viewport?.offsetLeft || 0;
-            const top=viewport?.offsetTop || 0;
-            const keyboard=window.innerHeight-height>100;
-            const reserve=keyboard?44:0;
-            dialog.style.setProperty('--sdi-x',(left+width/2)+'px');
-            dialog.style.setProperty('--sdi-y',(top+(height-reserve)/2)+'px');
-            dialog.style.setProperty('--sdi-width',Math.max(1,width-24)+'px');
-            dialog.style.setProperty('--sdi-height',Math.max(1,height-reserve-16)+'px');
-        }
-        function schedulePosition(){
-            cancelAnimationFrame(frame);
-            frame=requestAnimationFrame(positionSdi);
-        }
-        positionSdi();
-        if(!dialog.open) dialog.showModal();
-        schedulePosition();
-        viewport?.addEventListener('resize',schedulePosition);
-        viewport?.addEventListener('scroll',schedulePosition);
-        window.addEventListener('resize',schedulePosition);
-        dialog.addEventListener('focusin',schedulePosition);
-        dialog.addEventListener('focusout',schedulePosition);
-        return ()=>{
-            cancelAnimationFrame(frame);
-            viewport?.removeEventListener('resize',schedulePosition);
-            viewport?.removeEventListener('scroll',schedulePosition);
-            window.removeEventListener('resize',schedulePosition);
-            dialog.removeEventListener('focusin',schedulePosition);
-            dialog.removeEventListener('focusout',schedulePosition);
-            document.removeEventListener('touchmove',blockSdiScroll,true);
-            document.removeEventListener('wheel',blockSdiScroll,true);
-            if(dialog.open) dialog.close();
-            for(const [key,value] of bodyBefore) body.style[key]=value;
-            for(const [key,value] of rootBefore) if(key!=='scrollBehavior') root.style[key]=value;
-            window.scrollTo(scrollX,scrollY);
-            root.style.scrollBehavior=rootBefore.find(([key])=>key==='scrollBehavior')[1];
-        };
+        window.KallModal.open(dialog);
+        return ()=>{if(dialog.open) dialog.close();};
     },[sdiOpen]);
     react_1.useEffect(()=>{setSdiEdit(null);},[sheet,visible,globalResetKey]);
     // Each date occupies three rows. The 07:00 and 19:00 samples use different pressure formulas.
@@ -1455,7 +1517,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     react_1.useEffect(()=>{
         if (!copyNotice || !visible) return;
         const dialog = copyDialog.current;
-        dialog.showModal();
+        window.KallModal.open(dialog);
         copyTimer.current = setTimeout(()=>setCopyNotice(''),10000);
         return () => {
             clearTimeout(copyTimer.current);
@@ -2098,7 +2160,7 @@ function RecipePicker({value, options, open, setOpen, onChange, inputBg, isDark,
             sheet.style.left = Math.max(8,Math.min(x - sheet.offsetWidth / 2, innerWidth - sheet.offsetWidth - 8)) + 'px';
             sheet.style.top = Math.max(8,Math.min(y - sheet.offsetHeight / 2, innerHeight - sheet.offsetHeight - 8)) + 'px';
         }
-        sheet.showModal();
+        window.KallModal.open(sheet);
         position();
         sheet.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
         window.addEventListener('resize',position);
@@ -4126,13 +4188,10 @@ function LoadingLogModal({ isDark, title, onDismiss, children }) {
     const [closing, setClosing] = (0, react_1.useState)(false);
     (0, react_1.useEffect)(() => {
         const dialog = dialogRef.current;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        if (!dialog.open) dialog.showModal();
+        window.KallModal.open(dialog);
         return () => {
             clearTimeout(closeTimer.current);
             if (dialog.open) dialog.close();
-            document.body.style.overflow = previousOverflow;
         };
     }, []);
     const close = () => {
@@ -5969,19 +6028,19 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .denat-recipe-sheet button:focus-visible{outline:2px solid #758bdf;outline-offset:-3px}
 .water-sheet .water-copy-dialog{position:fixed;inset:0;margin:auto;width:min(19rem,calc(100vw - 2rem));height:fit-content;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 12px 48px #0004;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .water-copy-dialog::backdrop{background:#0005}
-.water-sheet .water-sdi-dialog{position:fixed;inset:auto;left:var(--sdi-x,50%);top:var(--sdi-y,50%);transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(21rem,var(--sdi-width,calc(100vw - 24px)));max-width:none;max-height:var(--sdi-height,calc(100dvh - 16px));overflow:auto;padding:.65rem .75rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 12px 48px #0005}
+.water-sheet .water-sdi-dialog{position:fixed;inset:auto;left:var(--kall-modal-x,50%);top:var(--kall-modal-y,50%);transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(25rem,var(--kall-modal-width,calc(100vw - 24px)));max-width:none;max-height:var(--kall-modal-height,calc(100dvh - 16px));overflow:auto;padding:.9rem 1rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 12px 48px #0005}
 .water-sdi-dialog::backdrop{background:#0008}
 .water-sheet .water-sdi-dialog{overscroll-behavior:contain}
-.water-sdi-dialog form{display:grid;gap:.45rem;margin:0}
+.water-sdi-dialog form{display:grid;gap:.6rem;margin:0}
 .water-sdi-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.water-sheet .water-sdi-dialog h2{margin:0;font-size:1.05rem;font-weight:750}
+.water-sheet .water-sdi-dialog h2{margin:0;font-size:1.15rem;font-weight:750}
 .water-sdi-result{display:block;min-width:3rem;padding:.1rem .5rem;border-radius:8px;background:var(--soft);text-align:right;font-size:1.3rem;font-weight:750;font-variant-numeric:tabular-nums}
 .water-sdi-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .water-sdi-times>div{min-width:0;display:grid;gap:.2rem}
-.water-sheet .water-sdi-dialog label{font-size:.78rem;line-height:1.2}
-.water-sheet .water-sdi-dialog input{width:100%;min-height:40px;box-sizing:border-box;font-size:16px;margin:0;padding:.3rem .5rem}
+.water-sheet .water-sdi-dialog label{font-size:.875rem;line-height:1.2}
+.water-sheet .water-sdi-dialog input{width:100%;min-height:46px;box-sizing:border-box;font-size:16px;margin:0;padding:.4rem .6rem}
 .water-sheet .water-sdi-dialog .water-note{font-size:.75rem;margin:0}
-.water-sheet .water-sdi-dialog button{min-height:40px;padding:.3rem .25rem;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);font-size:.875rem;font-weight:700;cursor:pointer}
+.water-sheet .water-sdi-dialog button{min-height:44px;padding:.3rem .25rem;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);font-size:.875rem;font-weight:700;cursor:pointer}
 .water-sheet .water-sdi-dialog .water-sdi-apply{background:#15803d;border-color:#15803d;color:white}
 .water-sheet .water-sdi-dialog button:disabled{opacity:.5;cursor:default}
 .water-sdi-actions{display:grid;grid-template-columns:1.3fr .7fr 1fr;gap:.4rem}
