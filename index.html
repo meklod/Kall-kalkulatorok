@@ -1798,6 +1798,8 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                         conflict=true;
                     }
                 }
+                if(waterActiveShift().key!==active.key||!cloudMounted.current)return;
+                if(typeof remote.fields?.epoch==='string'&&remote.fields.epoch>active.key)return;
                 const expire=remote.fields?.epoch!==active.key&&remote.fields?.epoch!==undefined;
                 const change=expire||JSON.stringify(sheets)!==JSON.stringify(cloudWaterSheets(remote,active.key));
                 if(change){
@@ -1896,9 +1898,13 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         return first !== undefined && exportAmount.test(String(first)) && keys.every(k=>String(settings[k] ?? '')===String(first)) ? String(first) : fallback;
     }
     const usePermanent=!finalizedSheets[sheet];
-    const backwash=String((usePermanent?permanent.backwash:undefined) ?? settings.backwash ?? permanent.backwash ?? commonDefaults.backwash ?? '500');
+    const backwash=String(usePermanent
+        ? permanent.backwash ?? commonDefaults.backwash ?? settings.backwash ?? '500'
+        : settings.backwash ?? permanent.backwash ?? commonDefaults.backwash ?? '500');
     const duplexRegeneration=sharedValue('duplexRegeneration',duplexKeys,'');
-    const triplexRegeneration=String((usePermanent?permanent.triplexRegeneration:undefined) ?? sharedValue('triplexRegeneration',triplexKeys,String(permanent.triplexRegeneration??commonDefaults.triplexRegeneration??'150')));
+    const triplexRegeneration=String(usePermanent
+        ? permanent.triplexRegeneration ?? commonDefaults.triplexRegeneration ?? sharedValue('triplexRegeneration',triplexKeys,'150')
+        : sharedValue('triplexRegeneration',triplexKeys,String(permanent.triplexRegeneration??commonDefaults.triplexRegeneration??'150')));
     function setBackwash(value) {
         if(waterActiveShift().key!==active.key)return;
         markDefault('backwash');
@@ -2019,7 +2025,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         return ()=>{active=false};
     },[sheet,ready,retry]);
     const rawValues=drafts[sheet]||{};
-    const values=usePermanent && permanent.triplexRegeneration!==undefined
+    const values=usePermanent
         ? {...rawValues,...Object.fromEntries(triplexKeys.map(key=>[key,triplexRegeneration]))}:rawValues;
     const pressureRO = values.pressureRO || (importing?waterPhoto.ro:null) || (day?'1':'2');
     const columnKeys = {};
