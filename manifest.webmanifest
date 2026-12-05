@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Kalkulátorok",
-  "short_name": "Kalkulátorok",
-  "description": "Üzemi kalkulátorok",
+  "name": "KALL TEST – Kalkulátorok",
+  "short_name": "KALL TEST",
+  "description": "Elkülönített tesztalkalmazás – nem éles",
   "lang": "hu",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#111217",
-  "theme_color": "#b91c1c",
+  "theme_color": "#eab308",
   "icons": [
     {
       "src": "kall-app-icon.svg?v=3",
