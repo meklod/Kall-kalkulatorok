@@ -1549,6 +1549,21 @@ function waterSdiIndex(first,second) {
 }
 const WATER_DRAFT_KEY='kall-water-drafts-v1';
 const WATER_SELECTION_KEY='kall-water-selection-v1';
+const WATER_DUPLEX_DAILY_KEY='kall-water-duplex-by-date-v1';
+function readDailyDuplex() {
+    try {
+        const value=JSON.parse(localStorage.getItem(WATER_DUPLEX_DAILY_KEY)||'{}');
+        return value && typeof value==='object' && !Array.isArray(value)?value:{};
+    } catch {return {};}
+}
+function dailyDuplexValue(date,byDate,pending) {
+    if(typeof byDate[date]==='string')return byDate[date];
+    for(const shift of ['day','night']){
+        const fields=pending[date+'/'+shift]?.fields;
+        if(typeof fields?.duplexRegeneration==='string')return fields.duplexRegeneration;
+    }
+    return undefined;
+}
 function readWaterSession(key) {
     try {const value=JSON.parse(sessionStorage.getItem(key));return value && typeof value==='object' && !Array.isArray(value)?value:{};} catch {return {};}
 }
@@ -1587,6 +1602,13 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const pendingDrafts=react_1.useRef(null);
     if(pendingDrafts.current===null) pendingDrafts.current=readWaterSession(WATER_DRAFT_KEY);
     const [draftStorageError,setDraftStorageError]=react_1.useState(false);
+    const [dailyDuplex,setDailyDuplex]=react_1.useState(readDailyDuplex);
+    const [duplexStorageError,setDuplexStorageError]=react_1.useState(false);
+    react_1.useEffect(()=>{
+        const sync=event=>{if(event.key===WATER_DUPLEX_DAILY_KEY||event.key===null)setDailyDuplex(readDailyDuplex());};
+        window.addEventListener('storage',sync);
+        return ()=>window.removeEventListener('storage',sync);
+    },[]);
     react_1.useEffect(()=>{
         if(visible) {
             writeWaterSession(WATER_SELECTION_KEY,{date:openedDate,shift});
@@ -1623,6 +1645,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     // Each date occupies three rows. The 07:00 and 19:00 samples use different pressure formulas.
     const excelRow = (day ? 13 : 14) + 3 * (Number(date.slice(-2)) - 1);
     const [revisions,setRevisions] = react_1.useState({});
+    const [finalizedSheets,setFinalizedSheets]=react_1.useState({});
     const [message,setMessage] = react_1.useState('');
     const [busy,setBusy] = react_1.useState(false);
     const [retry,setRetry] = react_1.useState(0);
@@ -1660,7 +1683,10 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         return first !== undefined && exportAmount.test(String(first)) && keys.every(k=>String(settings[k] ?? '')===String(first)) ? String(first) : fallback;
     }
     const backwash = String(settings.backwash ?? commonDefaults.backwash ?? '500');
-    const duplexRegeneration = sharedValue('duplexRegeneration',duplexKeys,'');
+    const localDailyDuplex=dailyDuplexValue(date,dailyDuplex,pendingDrafts.current);
+    // Never rewrite a finalized sheet merely because another shift uses a different value.
+    const useDailyDuplex=typeof localDailyDuplex==='string' && !finalizedSheets[sheet];
+    const duplexRegeneration = useDailyDuplex ? localDailyDuplex : sharedValue('duplexRegeneration',duplexKeys,'');
     const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,String(commonDefaults.triplexRegeneration??'150'));
     function setBackwash(value) {
         markDefault('backwash');
@@ -1670,7 +1696,16 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         if(key==='triplexRegeneration') markDefault(key);
         editDraft(old=>({...old,[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}));
     }
-    function setDuplexRegeneration(value) {setCommonRegeneration('duplexRegeneration',duplexKeys,value);}
+    function setDuplexRegeneration(value) {
+        const next={...readDailyDuplex(),...dailyDuplex,[date]:value};
+        setDailyDuplex(next);
+        try {
+            localStorage.setItem(WATER_DUPLEX_DAILY_KEY,JSON.stringify(next));
+            setDuplexStorageError(false);
+        } catch {setDuplexStorageError(true);}
+        setFinalizedSheets(old=>({...old,[sheet]:false}));
+        setCommonRegeneration('duplexRegeneration',duplexKeys,value);
+    }
     function setTriplexRegeneration(value) {setCommonRegeneration('triplexRegeneration',triplexKeys,value);}
     const backwashValue = backwash.trim();
     const duplexRegenerationValue = duplexRegeneration.trim();
@@ -1715,6 +1750,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         if (!globalResetKey) return;
         resetGeneration.current++;
         setDrafts({});
+        setFinalizedSheets({});
         pendingDrafts.current={};
         setDraftStorageError(!writeWaterSession(WATER_DRAFT_KEY,{}));
         defaultEdits.current={};
@@ -1749,6 +1785,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             }
             if(importing && !hasDraft) persistDraft(sheet,fields,result.rev,{});
             setDrafts(old=>({...old,[sheet]:fields}));
+            setFinalizedSheets(old=>({...old,[sheet]:!!(result.rev && !result.deleted && !hasDraft && !importing)}));
             setRevisions(old=>({...old,[sheet]:hasDraft?pending.rev:result.rev}));
             if(hasDraft && importing) {
                 dismissPhoto();
@@ -1759,7 +1796,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         }).catch(()=>{if(active)setMessage('A mentett mérőlap betöltése sikertelen.');});
         return ()=>{active=false};
     },[sheet,ready,retry]);
-    const values = drafts[sheet] || {};
+    const rawValues = drafts[sheet] || {};
+    const values = useDailyDuplex ? {...rawValues,duplexRegeneration:localDailyDuplex,...Object.fromEntries(duplexKeys.map(key=>[key,localDailyDuplex]))} : rawValues;
     const pressureRO = values.pressureRO || (importing?waterPhoto.ro:null) || (day?'1':'2');
     const columnKeys = {};
     async function save() {
@@ -1789,6 +1827,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             }
             delete defaultEdits.current[sheet];
             forgetDraft(sheet);
+            setFinalizedSheets(old=>({...old,[sheet]:true}));
             if(importing){
                 setPhotoSaved(true);
                 if(location.hash.startsWith('#vizuzem=')) history.replaceState(null,'',location.pathname+location.search);
@@ -1816,6 +1855,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             dismissPhoto();
             delete defaultEdits.current[target];
             forgetDraft(target);
+            setFinalizedSheets(old=>({...old,[target]:true}));
             setDrafts(old=>({...old,[target]:storedWaterFields(result,targetShift==='day')}));
             setRevisions(old=>({...old,[target]:result.rev}));
             setOpenedDate(targetDate);
@@ -1856,6 +1896,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             const result=await api({op:'waterDelete',name:'water:'+sheet,rev:revisions[sheet]});
             delete defaultEdits.current[sheet];
             forgetDraft(sheet);
+            setFinalizedSheets(old=>({...old,[sheet]:false}));
             setDrafts(old=>({...old,[sheet]:{}}));
             setRevisions(old=>({...old,[sheet]:result.rev}));
             setSavedSheets(old=>old.filter(id=>id!==sheet));
@@ -1876,6 +1917,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     function clearForm() {
         delete defaultEdits.current[sheet];
         forgetDraft(sheet);
+        setFinalizedSheets(old=>({...old,[sheet]:false}));
         setDrafts(old=>({...old,[sheet]:{}}));
         setHardnessEdit(null);
         dismissPhoto();
@@ -2082,7 +2124,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 onChange:e=>{setBackwash(e.target.value);setMessage('');}
             })),
             h('label',null,'Duplex ioncserélők közös regenerálási értéke (m³)',h('input',{
-                type:'text',inputMode:'decimal',value:duplexRegeneration,placeholder:'Nincs alapérték',disabled:!ready||busy,
+                type:'text',inputMode:'decimal',value:duplexRegeneration,placeholder:'Az adott napra',disabled:!ready||busy,
                 onChange:e=>{setDuplexRegeneration(e.target.value);setMessage('');}
             })),
             h('label',null,'Triplex ioncserélők regenerálása (m³)',h('input',{
@@ -2094,10 +2136,11 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         infoOpen && visible && h('dialog',{ref:infoDialog,className:'water-info-dialog','aria-labelledby':'water-info-title',onCancel:e=>{e.preventDefault();setInfoOpen(false);}},
             h('h2',{id:'water-info-title'},'Vízüzem – Információ'),
             h('div',{className:'water-info-content'},
-        h('p',{className:'water-note'},'A Mentés a szűrők és a triplex módosított értékét új alapértékként is eltárolja. A duplex csak az adott mérőlapra érvényes.'),
+        h('p',{className:'water-note'},'A Mentés a szűrők és a triplex módosított értékét új alapértékként is eltárolja. A duplex értéke mentés nélkül is megmarad ezen a böngészőn a kiválasztott dátum nappali és éjszakai, még nem véglegesített mérőlapjához. Más napra nem öröklődik; a véglegesített mérőlapok értékei változatlanok.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
         day && h('p',{className:'water-note'},'A keménységmezőkbe az EDTA-fogyást írd be ml-ben. A mező a német keménységet (°dH) mutatja, és ez kerül az Excelbe.')),
             h('button',{type:'button',autoFocus:true,onClick:()=>setInfoOpen(false)},'Bezárás')),
+        duplexStorageError && h('p',{role:'alert',className:'water-note'},'A duplex napi értéke nem tárolható helyben. Frissítés előtt mentsd a mérőlapot.'),
         h('p',{role:'status'},message),
         h('h2',null, day?'950 mérések nappal':'950 mérések éjszaka'),
         group('Nyersvizes fogadóakna',[ph,conductivity,...(day?['Keménység']:[]),'Zavarosság a nyersvízmedence előtt','Zavarosság a nyersvízmedence után (95P901A–95P902B)'],day?'F G H I J':'F G I J'),
