@@ -1,4 +1,4 @@
-<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kalkulátorok</title><script id="kall-wheel-protection">/* Numerikus mezők véletlen görgős módosításának tiltása. */
+<!doctype html><html lang="hu"><head><meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://aqpecmyvvwhutzjwgpqg.supabase.co; object-src 'none'; base-uri 'none'"><style>#kall-test-banner{position:fixed;top:max(0px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;background:#facc15;color:#352600;font:800 11px/1.3 system-ui;padding:4px 11px;border-radius:0 0 8px 8px;white-space:nowrap;box-shadow:0 1px 5px #0003}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KALL TEST – Kalkulátorok</title><script id="kall-wheel-protection">/* Numerikus mezők véletlen görgős módosításának tiltása. */
 (function(){
   document.addEventListener('wheel',function(event){
     var active=document.activeElement;
@@ -193,7 +193,7 @@ body.kall-login-locked{position:fixed!important;inset:0!important;width:100%!imp
 .kall-lye-info-content{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .kall-lye-info-intro{display:grid;gap:8px;margin-bottom:14px}
 .kall-lye-info-dialog>button{width:100%;min-height:44px;margin-top:14px;border:1px solid #8885;border-radius:10px;font-weight:700;background:#8881;color:inherit;cursor:pointer}
-</style><link rel="manifest" href="./manifest.webmanifest?v=4"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v4.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalkulátorok"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
+</style><link rel="manifest" href="./manifest.webmanifest?v=4"><link rel="icon" type="image/svg+xml" href="./kall-app-icon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v4.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KALL TEST"><meta name="theme-color" content="#F8FAFC"><!-- React and React DOM 18.3.1
 MIT License
 
 Copyright (c) Facebook, Inc. and its affiliates.
@@ -1141,7 +1141,7 @@ button:not(:disabled):active,[role="button"]:not([aria-disabled="true"]):active,
     }
   },true);
 })();
-</script></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
+</script></head><body class="bg-[#F8FAFC] text-[#111827] antialiased selection:bg-[#D62D36]/15 selection:text-[#B8222B]"><div id="kall-test-banner" role="note">TESZT • NEM ÉLES • CSAK PRÓBAADATOK</div><div id="cloud-status" role="status" hidden style="position:sticky;top:0;z-index:100;background:#78350f;color:white;text-align:center;padding:8px">Közös adatok betöltése…</div><div id="root"></div><div id="loaderror"></div><script>
 (function(){
 const session='';
 const slots=new Map();
@@ -1164,7 +1164,7 @@ function status(message){
 let localDatabase;
 function openLocalDatabase(){
  if(!localDatabase) localDatabase=new Promise((resolve,reject)=>{
-  const req=indexedDB.open('kall_helyreallitott_v71_20261128',1);
+  const req=indexedDB.open('test:kall_helyreallitott_v71_20261128',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('data');
   req.onsuccess=()=>resolve(req.result);
   req.onerror=()=>{localDatabase=null;reject(req.error);};
@@ -1242,19 +1242,19 @@ async function localApi(body){
 
 async function downloadCalculator(){
  try {
-  const response=await fetch('/kalkulator.html',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+  const response=await fetch(location.href,{cache:'no-store'});
   if(!response.ok) throw Error();
   const url=URL.createObjectURL(await response.blob());
   const link=document.createElement('a');
-  link.href=url;link.download='KALL_kalkulatorok.html';
+  link.href=url;link.download='KALL_TEST_kalkulatorok.html';
   document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  } catch {window.alert('A HTML letöltése sikertelen. Lépj be újra, majd ismételd meg a letöltést.');}
 }
 let kallToken='';
-const OFFLINE_GRANT_KEY='kall-offline-grant-v1',OFFLINE_CACHE_KEY='kall-offline-cache-v1';
+const OFFLINE_GRANT_KEY='test:kall-offline-grant-v1',OFFLINE_CACHE_KEY='test:kall-offline-cache-v1';
 let offlineKey=null,offlineUntil=0,offlineCache={},offlineCacheWrite=Promise.resolve();
-const OFFLINE_WATER_FINAL_KEY='kall-offline-water-finals-v1';
+const OFFLINE_WATER_FINAL_KEY='test:kall-offline-water-finals-v1';
 let offlineFinals=offlineStored(OFFLINE_WATER_FINAL_KEY)||{};
 let offlineFinalsVersion=0,offlineFinalsRunning=false,lastWaterCloudSnapshot=null;
 function persistOfflineFinals(next){
@@ -1346,7 +1346,7 @@ async function offlineOpen(key,record){
 }
 // A passkey PRF protects a previously password-issued, short-lived session.
 // This is a local session unlock, not server-side passkey registration.
-const FACE_GRANT_KEY='kall-face-unlock-v1';
+const FACE_GRANT_KEY='test:kall-face-unlock-v1';
 function faceGrant(){
  const value=offlineStored(FACE_GRANT_KEY);
  if(!value||typeof value.id!=='string'||typeof value.salt!=='string'||typeof value.data!=='string'||typeof value.iv!=='string')return null;
@@ -1366,7 +1366,7 @@ async function facePrfKey(credential){
 function faceChallenge(){return crypto.getRandomValues(new Uint8Array(32));}
 function faceCreateCredential(salt){
  return navigator.credentials.create({publicKey:{
-  challenge:faceChallenge(),rp:{name:'KALL Kalkulátorok',id:location.hostname},
+  challenge:faceChallenge(),rp:{name:'KALL TEST',id:location.hostname},
   user:{id:crypto.getRandomValues(new Uint8Array(32)),name:'KALL helyi hozzáférés',displayName:'KALL Kalkulátorok'},
   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
   authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},
@@ -1397,7 +1397,7 @@ async function unlockFaceGrant(){
  const value=await offlineOpen(key,grant);
  if(value.origin!==location.origin||value.until!==faceSessionExpiry(value.token)||value.until<=Date.now())throw Error('A helyi munkamenet érvénytelen.');
  // Always validate the original server-signed session online before mounting the app.
- const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{
+ const response=await fetch('https://aqpecmyvvwhutzjwgpqg.supabase.co/functions/v1/kall-shared',{
   headers:{Authorization:'Bearer '+value.token},cache:'no-store',signal:AbortSignal.timeout(12000)
  });
  if(response.status===401){localStorage.removeItem(FACE_GRANT_KEY);throw Error('A munkamenet lejárt. Lépj be jelszóval.');}
@@ -1458,16 +1458,16 @@ function offlineRead(body){
  if(!body)data={...data,active:(data.active||[]).filter(row=>row.activeShift===localShift(Date.now()))};
  return {...data,__offline:true};
 }
-if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./kall-sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+// Test: no service worker registration.
 
-try{sessionStorage.removeItem('kall-auth-v1');}catch{}
+try{sessionStorage.removeItem('test:kall-auth-v1');}catch{}
 function kallLogout(){if(truckStorageFailed||[...slots.entries()].some(([name,s])=>!isTruckSlot(name)&&(s.dirty||s.busy))){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.className='kall-login-screen';
  panel.innerHTML=`<main class="kall-login-card">
-   <div class="kall-login-brand"><img src="./kall-app-icon.svg?v=3" alt="" width="76" height="76"><span class="kall-login-eyebrow">ÜZEMI KALKULÁTOROK</span></div>
-   <h1>Bejelentkezés</h1><p class="kall-login-subtitle">A folytatáshoz add meg a jelszót.</p>
+   <div class="kall-login-brand"><img src="./kall-app-icon.svg?v=3" alt="" width="76" height="76"><span class="kall-login-eyebrow">KALL TEST – NEM ÉLES</span></div>
+   <h1>Bejelentkezés</h1><p class="kall-login-subtitle">A folytatáshoz add meg a külön TESZT jelszót.</p>
    <form>
      <label for="kall-password">Jelszó</label>
      <div class="kall-login-field"><svg class="kall-login-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><input id="kall-password" type="password" required autocomplete="current-password" placeholder="Jelszó megadása" autocapitalize="none" spellcheck="false"><button class="kall-login-reveal" type="button" aria-label="Jelszó megjelenítése" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="kall-login-eye-slash" d="M3 3l18 18"/></svg></button></div>
@@ -1480,7 +1480,7 @@ function kallLogin(){
      </div>
      <p class="kall-login-error" role="alert"></p>
    </form>
-   <div class="kall-login-footer"><span aria-hidden="true"></span>Jelszóval védett üzemi felület</div>
+   <div class="kall-login-footer"><span aria-hidden="true"></span>Elkülönített tesztfelület – csak próbaadatok</div>
  </main>`;
  document.documentElement.classList.add('kall-login-locked');document.body.classList.add('kall-login-locked');
  document.body.append(panel);
@@ -1566,7 +1566,7 @@ function kallLogin(){
   const password=input.value;
   try{
    let response;
-   try{if(navigator.onLine!==false)response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password}),cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{}
+   try{if(navigator.onLine!==false)response=await fetch('https://aqpecmyvvwhutzjwgpqg.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password}),cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{}
    if(response?.status===401){msg.textContent='Hibás jelszó.';return;}
    if(response?.ok){
     const data=await response.json();if(!data.token)throw Error();
@@ -1587,14 +1587,14 @@ async function api(body,options={}){
  let response;
  try{
   if(navigator.onLine===false)throw Error('Offline');
-  response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared'+(!body && wantArchive?'?archive=1':''),{
+  response=await fetch('https://aqpecmyvvwhutzjwgpqg.supabase.co/functions/v1/kall-shared'+(!body && wantArchive?'?archive=1':''),{
    method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+kallToken},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(12000)
   });
  }catch(error){
   if(!options.onlineOnly&&offlineCacheName(body))return offlineRead(body);
   throw error;
  }
- if(response.status===401){sessionStorage.removeItem('kall-auth-v1');kallToken='';offlineKey=null;offlineUntil=0;if(document.getElementById('root')?.hasChildNodes())location.reload();}
+ if(response.status===401){sessionStorage.removeItem('test:kall-auth-v1');kallToken='';offlineKey=null;offlineUntil=0;if(document.getElementById('root')?.hasChildNodes())location.reload();}
  if(!response.ok){
   if(response.status>=500&&!options.onlineOnly&&offlineCacheName(body))return offlineRead(body);
   const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;
@@ -1606,68 +1606,9 @@ async function api(body,options={}){
  return result;
 }
 
-window.KallPush=(()=>{
- const supported=()=>location.protocol==='https:'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
- const ready=supported()?navigator.serviceWorker.register('./kall-sw.js',{scope:'./',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
- let chain=Promise.resolve();
- async function request(body){
-  const res=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+kallToken},body:JSON.stringify(body),cache:'no-store',keepalive:true});
-  if(!res.ok)throw Error(res.status===401?'Jelentkezz be újra.':'Az értesítési szerver nem érhető el.');
-  const result=await res.json();
-  if(result.ok===false)throw Error(body.op==='test'?'A próbaértesítést a push szolgáltatás nem fogadta el.':'Az értesítési beállítás nem menthető.');
-  return result;
- }
- function queue(body){
-  const call=chain.catch(()=>{}).then(()=>request(body));chain=call;return call;
- }
- const fail=()=>window.alert('A telefonos értesítés szinkronizálása nem sikerült. A helyi számláló működik, de ne hagyatkozz a telefonos jelzésre!');
- function start(truck,comp,t){return queue({op:'start',truck,comp,id:t.id,end:t.end,tank:t.tank,trip:t.trip}).catch(fail);}
- function cancel(truck,comp,t){if(!t||!t.tank)return;return queue({op:'cancel',truck,comp,id:t.id,trip:t.trip||'',tank:t.tank}).catch(fail);}
- function keyBytes(s){const x=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(x,c=>c.charCodeAt(0));}
- async function open(){
-  if(document.getElementById('kall-push-dialog'))return;
-  const dialog=document.createElement('dialog');dialog.id='kall-push-dialog';dialog.className='kall-push-dialog';
-  dialog.innerHTML='<header><strong>Telefonos értesítések</strong><button type="button" class="kp-close" aria-label="Bezárás">×</button></header><p>A visszaszámláló lejáratakor jelzést kapsz ezen az eszközön, akár lezárt képernyőnél is. A jelzés tájékoztató jellegű, nem helyettesíti az üzemi ellenőrzést.</p><p class="kp-status" role="status">Kapcsolat ellenőrzése…</p><div class="kp-actions"><button type="button" class="kp-enable" disabled>Értesítések bekapcsolása</button><button type="button" class="kp-test" disabled>Próbaértesítés küldése</button><button type="button" class="kp-disable" disabled>Kikapcsolás ezen az eszközön</button></div>';
-  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.querySelector('.kp-close').onclick=()=>dialog.close();window.KallModal.open(dialog);
-  const status=dialog.querySelector('.kp-status'),enable=dialog.querySelector('.kp-enable'),test=dialog.querySelector('.kp-test'),disable=dialog.querySelector('.kp-disable');
-  const message=t=>{status.textContent=t;};
-  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){message('iPhone-on: Safari → Megosztás → Főképernyőhöz adás, majd nyisd meg a KALL ikonjáról.');return;}
-  if(!supported()){message('Ez a böngésző nem támogatja a webes push értesítéseket.');return;}
-  let reg,key,sub;
-  function showState(){
-   if(Notification.permission==='denied'){message('Az értesítés le van tiltva. Engedélyezd a telefon vagy böngésző beállításaiban.');enable.disabled=true;test.disabled=true;disable.disabled=!sub;return;}
-   message(sub?'A készülék fel van iratkozva. Küldj próbaértesítést!':'Az értesítések még nincsenek bekapcsolva.');
-   enable.textContent=sub?'Újracsatlakoztatás':'Értesítések bekapcsolása';enable.disabled=false;test.disabled=!sub;disable.disabled=!sub;
-  }
-  try{
-   reg=await Promise.race([ready,new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
-   if(!reg)throw Error('A webalkalmazás még nem települt. Frissítsd az oldalt.');
-   key=keyBytes((await request({op:'config'})).publicKey);
-   sub=await reg.pushManager.getSubscription();showState();
-  }catch(e){message(e.message);return;}
-  enable.onclick=async()=>{
-   enable.disabled=true;message('Engedélyezés folyamatban…');
-   try{
-    // Subscribe directly from the user gesture, as required by iOS.
-    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-    await request({op:'subscribe',subscription:sub.toJSON()});
-    showState();message('Értesítések bekapcsolva ezen az eszközön. Küldj próbaértesítést!');
-   }catch(e){showState();message('Nem sikerült bekapcsolni: '+e.message);}
-  };
-  test.onclick=async()=>{
-   test.disabled=true;message('Próbaértesítés küldése…');
-   try{await request({op:'subscribe',subscription:sub.toJSON()});await request({op:'test',endpoint:sub.endpoint});message('A push szolgáltató elfogadta a próbaértesítést. Ellenőrizd az értesítéseidet.');}
-   catch(e){message(e.message);}finally{test.disabled=!sub;}
-  };
-  disable.onclick=async()=>{
-   disable.disabled=true;try{await request({op:'unsubscribe',endpoint:sub.endpoint});await sub.unsubscribe();sub=null;showState();message('Értesítések kikapcsolva ezen az eszközön.');}catch(e){showState();message(e.message);}
-  };
- }
- return {open,start,cancel};
-})();
+window.KallPush={open:()=>window.alert('TESZT: a valódi telefonos push értesítések ki vannak kapcsolva. A helyi időzítő tovább működik.'),start:()=>Promise.resolve(),cancel:()=>Promise.resolve()};
 
-const TRUCK_OUTBOX_KEY='kall-truck-pending-v1';
+const TRUCK_OUTBOX_KEY='test:kall-truck-pending-v1';
 const isTruckSlot=name=>/^(truck[12]|denat|denat2)$/.test(name);
 function readTruckOutbox(){
  try{const data=JSON.parse(localStorage.getItem(TRUCK_OUTBOX_KEY)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{};}catch{return {};}
@@ -1776,7 +1717,7 @@ let sharedLastChange=Date.now();
 let sharedTimer=null;
 let sharedWakeTimer=null;
 let sharedChannel=null;
-try{sharedChannel=new BroadcastChannel('kall-shared-invalidate-v1');}catch{}
+try{sharedChannel=new BroadcastChannel('test:kall-shared-invalidate-v1');}catch{}
 function notifySharedWrite(){
  sharedLastChange=Date.now();
  try{sharedChannel?.postMessage({type:'refresh'});}catch{}
@@ -2021,7 +1962,7 @@ const LyeConsumptionCalc_1 = require("./components/LyeConsumptionCalc");
 const HardnessCalc_1 = require("./components/HardnessCalc");
 const LyeMixingCalc_1 = require("./components/LyeMixingCalc");
 const calculators_1 = require("./utils/calculators");
-const THEME_STORAGE_KEY = 'kall_theme_is_dark_v1';
+const THEME_STORAGE_KEY = 'test:kall_theme_is_dark_v1';
 const TOPICS = [
     { id: 'kamiontoltes', label: 'Kamiontöltés' },
     { id: 'lugfogyas', label: 'Lúgfogyás' },
@@ -2031,8 +1972,8 @@ const TOPICS = [
 function readWaterPhoto() {
     let fragment = location.hash;
     try {
-        const pending=JSON.parse(sessionStorage.getItem('kall-water-login'));
-        sessionStorage.removeItem('kall-water-login');
+        const pending=JSON.parse(sessionStorage.getItem('test:kall-water-login'));
+        sessionStorage.removeItem('test:kall-water-login');
         if(!fragment && pending && Date.now()-pending.time<300000) fragment=pending.fragment;
     } catch {}
     if(!fragment.startsWith('#vizuzem=')) return null;
@@ -2083,11 +2024,11 @@ function waterSdiIndex(first,second) {
     const result=(1-t1/t2)*(100/15);
     return Number.isFinite(result)?result.toFixed(2).replace('.',','):null;
 }
-const WATER_DRAFT_KEY='kall-water-shift-drafts-v2';
-const WATER_SELECTION_KEY='kall-water-shift-selection-v2';
-const WATER_PERMANENT_KEY='kall-water-permanent-defaults-v2';
+const WATER_DRAFT_KEY='test:kall-water-shift-drafts-v2';
+const WATER_SELECTION_KEY='test:kall-water-shift-selection-v2';
+const WATER_PERMANENT_KEY='test:kall-water-permanent-defaults-v2';
 const WATER_CLOUD_SLOT='water-draft-shared-v1';
-const WATER_OUTBOX_KEY='kall-water-outbox-v1';
+const WATER_OUTBOX_KEY='test:kall-water-outbox-v1';
 function waterDraftDelta(before,after){
     const patch={};
     for(const key of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){
@@ -2127,7 +2068,7 @@ function readShiftDrafts(active) {
     const stored=readWaterLocal(WATER_DRAFT_KEY);
     if(stored.epoch===active.key)return stored.drafts||{};
     // Only migrate an old per-sheet draft that belongs to the currently running shift.
-    const legacy=readWaterLocal('kall-water-drafts-v1',sessionStorage);
+    const legacy=readWaterLocal('test:kall-water-drafts-v1',sessionStorage);
     const previous=stored.epoch?{}:(legacy[active.key]?{[active.key]:legacy[active.key]}:{});
     const permanent=readWaterLocal(WATER_PERMANENT_KEY);
     if(!stored.epoch) {
@@ -2139,7 +2080,7 @@ function readShiftDrafts(active) {
         writeWaterLocal(WATER_PERMANENT_KEY,permanent);
     }
     if(writeWaterLocal(WATER_DRAFT_KEY,{epoch:active.key,drafts:previous})){
-        try{sessionStorage.removeItem('kall-water-drafts-v1');localStorage.removeItem('kall-water-duplex-by-date-v1');}catch{}
+        try{sessionStorage.removeItem('test:kall-water-drafts-v1');localStorage.removeItem('test:kall-water-duplex-by-date-v1');}catch{}
     }
     return previous;
 }
@@ -2243,7 +2184,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     react_1.useEffect(()=>{
         if(visible && waterActiveShift().key===active.key) {
             writeWaterLocal(WATER_SELECTION_KEY,{epoch:active.key,date:openedDate,shift});
-            try{localStorage.setItem('kall-water-active-v1','1');}catch{}
+            try{localStorage.setItem('test:kall-water-active-v1','1');}catch{}
         }
     },[visible,openedDate,shift,active.key]);
     function storePending(next) {
@@ -3002,7 +2943,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
 function App() {
     const [activeTopic, setActiveTopic] = (0, react_1.useState)(() => {
         const phone = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) || (window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width,window.screen.height)<600);
-        let lastWater=false;try{lastWater=localStorage.getItem('kall-water-active-v1')==='1';}catch{}
+        let lastWater=false;try{lastWater=localStorage.getItem('test:kall-water-active-v1')==='1';}catch{}
         return waterPhoto || phone || lastWater ? 'vizuzem' : 'kamiontoltes';
     });
     const [globalResetKey, setGlobalResetKey] = (0, react_1.useState)(0);
@@ -3028,7 +2969,7 @@ function App() {
         window.KallResetNotice();
     };
     const handleSelectTopic = (id) => {
-        try{localStorage.setItem('kall-water-active-v1',id==='vizuzem'?'1':'0');}catch{}
+        try{localStorage.setItem('test:kall-water-active-v1',id==='vizuzem'?'1':'0');}catch{}
         setActiveTopic(id);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -3142,7 +3083,7 @@ exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark
     const h=React.createElement;
     // Unconfirmed tank text remains an input draft, not a confirmed source tank.
     const inputSlot=id.startsWith('t')?'truck'+id.match(/^t(\d+)/)?.[1]:id.startsWith('d2-')?'denat2':'denat';
-    const rawKey='kall-truck-unconfirmed-tank-v1:'+id;
+    const rawKey='test:kall-truck-unconfirmed-tank-v1:'+id;
     const initialTank=React.useRef(null);
     if(initialTank.current===null){
         try{
@@ -4608,7 +4549,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const tankNumber = String(storedTank ?? '').trim();
     const sourceTank = tankNumber;
     // Estimated loading duration: calibrated by planned compartment kg; 603 retains its separate fixed time.
-    const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
+    const loadingTimerKey = 'test:kall-loading-timers-v1-truck-' + truckNum;
     const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
         try { const saved = JSON.parse(localStorage.getItem(loadingTimerKey) || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
     });
@@ -5182,7 +5123,7 @@ const DenaturedTruckPanel_1 = require("./DenaturedTruckPanel");
 const SavedLoadingsTable_1 = require("./SavedLoadingsTable");
 const SingleTruckCalculator_1 = require("./SingleTruckCalculator");
 const TruckReferenceTables_1 = require("./TruckReferenceTables");
-const LEGACY_LOADINGS_KEY = 'kall_kamiontoltes_saved_loads_v1';
+const LEGACY_LOADINGS_KEY = 'test:kall_kamiontoltes_saved_loads_v1';
 const loadingsClock = new Intl.DateTimeFormat('hu-HU', {
     timeZone: 'Europe/Budapest',
     year: 'numeric',
@@ -5222,7 +5163,7 @@ function openLoadingsDatabase() {
     if (loadingsDatabase) return loadingsDatabase;
     loadingsDatabase = new Promise((resolve, reject) => {
         const openRequest = (version) => {
-            const request = indexedDB.open('kall_kamiontoltes_loadings', version);
+            const request = indexedDB.open('test:kall_kamiontoltes_loadings', version);
             let importedLegacyLoadings = false;
             request.onupgradeneeded = ({ oldVersion }) => {
                 const database = request.result;
@@ -5287,7 +5228,7 @@ function openLoadingsDatabase() {
 let migration;
 async function importLocal(){
     if(!session) return;
-    if(localStorage.getItem('kall_cloud_import_v1')) return;
+    if(localStorage.getItem('test:kall_cloud_import_v1')) return;
     const db=await openLoadingsDatabase();
     const tx=db.transaction(['loadings','archive']);
     const active=tx.objectStore('loadings').getAll(),archive=tx.objectStore('archive').getAll();
@@ -5306,7 +5247,7 @@ async function importLocal(){
     }
     const all=[...rows.values()];
     for(let i=0;i<all.length;i+=40) await api({op:'import',rows:all.slice(i,i+40)});
-    localStorage.setItem('kall_cloud_import_v1','1');
+    localStorage.setItem('test:kall_cloud_import_v1','1');
 }
 const LAUNCHER_ITEMS = [
     {
@@ -7022,7 +6963,7 @@ body:not(.kall-theme-dark) #root > div > header {
   function applyThemeClass(){
     var dark = false;
     try {
-      var stored = localStorage.getItem('kall_theme_is_dark_v1');
+      var stored = localStorage.getItem('test:kall_theme_is_dark_v1');
       dark = stored === null ? window.matchMedia('(pointer: coarse) and (max-width: 1000px)').matches : stored === '1';
     } catch(e) { dark = window.matchMedia('(pointer: coarse) and (max-width: 1000px)').matches; }
     document.documentElement.classList.toggle('kall-theme-dark', dark);
