@@ -2264,32 +2264,73 @@ function App() {
 const React = require("react");
 const {sourceTankGrades} = require("../utils/truckCalculations");
 const numbers = Array.from(sourceTankGrades.keys());
-exports.TankInput = function TankInput({id, nextFieldId, value, onSelect}) {
-    const [prefix, setPrefix] = React.useState(null);
+exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark}) {
+    const h=React.createElement;
+    const [editing,setEditing]=React.useState(null);
+    const [warning,setWarning]=React.useState(null);
+    const draft=React.useRef(null);
+    const pending=React.useRef(null);
+    const dialog=React.useRef(null);
+    React.useLayoutEffect(()=>{
+        if(warning===null)return;
+        const el=dialog.current;
+        window.KallModal.open(el);
+        el.querySelector('button')?.focus({preventScroll:true});
+        return ()=>{if(el.open)el.close();};
+    },[warning]);
     function change(event) {
-        const text = event.target.value;
-        if (!numbers.some(number => number.startsWith(text))) {
-            setPrefix(null);
-            if (value) onSelect('');
-            window.alert("Ez a tartály nem választható!\n\nElérhető forrástartályok: " + numbers.slice().sort((a,b)=>Number(a)-Number(b)).join(", ") + ".\n\nKérlek, válassz a felsorolt tartályok közül.");
+        const text=event.target.value;
+        if(draft.current===null && value) onSelect('');
+        draft.current=text;
+        setEditing(text);
+    }
+    function finish(advance=false) {
+        if(pending.current!==null)return;
+        if(draft.current===null){
+            if(advance && value)document.getElementById(nextFieldId)?.focus();
             return;
         }
-        if (sourceTankGrades.has(text)) {
-            setPrefix(null);
+        const text=draft.current.trim();
+        draft.current=null;
+        if(!text || sourceTankGrades.has(text)){
+            setEditing(null);
             onSelect(text);
-            document.getElementById(nextFieldId)?.focus();
-        } else {
-            setPrefix(text || null);
-            if (value) onSelect('');
+            if(advance && text)document.getElementById(nextFieldId)?.focus();
+            return;
         }
+        pending.current=text;
+        setWarning(text);
+        setEditing(text);
     }
-    return React.createElement("input", {
-        id, type:"text", inputMode:"numeric", autoComplete:"off",
-        placeholder:"Pl. 101", title:"Tartályok: " + numbers.join(", "),
-        className:"h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none",
-        value:prefix ?? value, onChange:change,
-        onFocus:event=>event.target.select(), onBlur:()=>setPrefix(null)
-    });
+    function resolveWarning(accepted) {
+        const text=pending.current;
+        if(text===null)return;
+        pending.current=null;
+        dialog.current?.close();
+        setWarning(null);
+        setEditing(null);
+        onSelect(accepted?text:'');
+        if(!accepted)requestAnimationFrame(()=>document.getElementById(id)?.focus());
+        else if(id.startsWith('t'))requestAnimationFrame(()=>document.getElementById(nextFieldId)?.focus());
+    }
+    return h(React.Fragment,null,
+        h("input",{
+            id,type:"text",inputMode:"text",autoComplete:"off",autoCorrect:"off",spellCheck:false,enterKeyHint:"next",
+            placeholder:"Pl. 101",title:"Szokásos tartályok: "+numbers.join(", "),
+            className:"h-[38px] w-full min-w-0 bg-transparent text-sm font-semibold focus:outline-none",
+            value:editing ?? value,onChange:change,
+            onFocus:event=>event.target.select(),onBlur:()=>finish(false),
+            onKeyDown:event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();event.stopPropagation();finish(true);}}
+        }),
+        warning!==null && window.ReactDOM.createPortal(
+            h("dialog",{ref:dialog,className:"kall-tank-warning"+(isDark?" dark-sheet":""),"aria-labelledby":id+"-warning-title","aria-describedby":id+"-warning-text",
+                onCancel:event=>{event.preventDefault();resolveWarning(false);}},
+                h("h3",{id:id+"-warning-title"},"Szokatlan forrástartály"),
+                h("p",{id:id+"-warning-text"},"Ilyen tartályból nem szokott töltés indulni. Folytatja?"),
+                h("p",{className:"kall-tank-warning-number"},"Tartály: ",warning),
+                h("div",{className:"kall-tank-warning-actions"},
+                    h("button",{type:"button",onClick:()=>resolveWarning(false)},"Mégse"),
+                    h("button",{type:"button",onClick:()=>resolveWarning(true)},"Folytatás"))),document.body));
 };
 },
 "components/DenaturedTruckPanel":function(require,module,exports){
@@ -2404,7 +2445,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
     const [tripNumber, setTripNumber] = field(denatSlot,'tripNumber','');
     const [storedTank, setSourceTank] = field(denatSlot,'sourceTank','');
     const tankNumber = String(storedTank ?? '').trim();
-    const sourceTank = truckCalculations_1.sourceTankGrades.has(tankNumber) ? tankNumber : '';
+    const sourceTank = tankNumber;
     const [storedRecipe, setRecipeId] = field(denatSlot,'recipeId','normal96');
     const [recipeOpen, setRecipeOpen] = react_1.useState(false);
     function recipesForTank(tank) {
@@ -2683,7 +2724,7 @@ function DenaturedTruckPanel({ truckNum = 1, globalResetKey, isDark, onSaveRecor
                     react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[130px] sm:max-w-[200px] sm:flex-1" },
                         react_1.default.createElement("label", { htmlFor: `${idPrefix}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                         react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                            react_1.default.createElement(TankInput, { id: `${idPrefix}-tank`, nextFieldId: `${idPrefix}-product`, value: sourceTank, onSelect: selectTank }))))),
+                            react_1.default.createElement(TankInput, { id: `${idPrefix}-tank`, nextFieldId: `${idPrefix}-product`, value: sourceTank, isDark, onSelect: selectTank }))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt, vagy egy t\u00E9nyleges s\u00FAlyt.")),
             react_1.default.createElement("div", { className: "my-4 grid grid-cols-1 gap-3 sm:grid-cols-2" },
@@ -3664,7 +3705,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const [tripNumber, setTripNumber] = field('truck'+truckNum,'tripNumber','');
     const [storedTank, setSourceTank] = field('truck'+truckNum,'sourceTank','');
     const tankNumber = String(storedTank ?? '').trim();
-    const sourceTank = truckCalculations_1.sourceTankGrades.has(tankNumber) ? tankNumber : '';
+    const sourceTank = tankNumber;
     // Estimated loading duration: calibrated by planned compartment kg; 603 retains its separate fixed time.
     const loadingTimerKey = 'kall-loading-timers-v1-truck-' + truckNum;
     const [loadingTimers, setLoadingTimers] = (0, react_1.useState)(() => {
@@ -3685,6 +3726,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
     const startLoadingTimer = (i) => {
         const tank = sourceTank.trim();
         if (!tank) { window.alert("Add meg a forrástartályt!"); return; }
+        if (!truckCalculations_1.sourceTankGrades.has(tank)) { window.alert("Ehhez a tartályhoz nincs beállított töltésidő. A töltést rögzítheted, de az automatikus visszaszámlálás nem érhető el."); return; }
         const fixedDurationMs = tank === "603" ? 32 * 60000 : undefined;
         let durationMs = fixedDurationMs;
         if (durationMs === undefined) {
@@ -3936,7 +3978,7 @@ function SingleTruckCalculator({ truckNum, globalResetKey, isDark, onSaveRecord,
                         react_1.default.createElement("div", { className: "w-full min-w-0 sm:min-w-[115px] sm:max-w-[175px] sm:flex-1" },
                             react_1.default.createElement("label", { htmlFor: `t${truckNum}-tank`, className: "kall-required-label mb-1 block text-[11px] font-semibold" }, "Tart\u00E1ly"),
                             react_1.default.createElement("div", { className: `flex h-[40px] items-center rounded-[11px] border border-transparent px-[11px] transition-colors focus-within:border-[#5865d8] ${inputBg}` },
-                                react_1.default.createElement(TankInput, { id: `t${truckNum}-tank`, nextFieldId: `t${truckNum}-l-0`, value: sourceTank, onSelect: number => { setSourceTank(number); const grade = gradeForTank(number); if (grade !== undefined) setGrade(grade); } })))))),
+                                react_1.default.createElement(TankInput, { id: `t${truckNum}-tank`, nextFieldId: `t${truckNum}-l-0`, value: sourceTank, isDark, onSelect: number => { setSourceTank(number); const grade = gradeForTank(number); if (grade !== undefined) setGrade(grade); } })))))),
             sharedSaved && react_1.default.createElement("div", {role:"status",className:"mb-4 text-xs font-semibold"}, "Töltés mentve. Az űrlap automatikusan kiürül."),
             savedNotice === 'empty' && (react_1.default.createElement("div", { className: "mb-4 text-[11px] font-semibold text-[#c15162]" }, "Ment\u00E9s el\u0151tt add meg legal\u00E1bb a j\u00E1ratsz\u00E1mot, a tart\u00E1lyt vagy a t\u00E9nyleges t\u00F6lt\u00F6tt s\u00FAlyt.")),
             react_1.default.createElement("div", { className: `mb-2 text-[13px] font-semibold ${mutedText}` }, "Rekeszek és szeszfok"),
@@ -6268,6 +6310,17 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
 .kall-theme-dark .denat-recipe-codes,.dark-sheet .denat-recipe-codes{color:#fca5a5}
 .denat-recipe-details{font-size:13px;font-weight:400}
 .denat-recipe-sheet::backdrop{background:#0005}
+dialog.kall-tank-warning{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(290px,calc(100vw - 32px));height:fit-content;padding:0;border:0;border-radius:20px;overflow:hidden;background:#f5f5f7;color:#17171b;text-align:center;box-shadow:0 12px 48px #0005;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+dialog.kall-tank-warning::backdrop{background:#0006}
+dialog.kall-tank-warning.dark-sheet{background:#29292e;color:#f5f5f7}
+.kall-tank-warning h3{margin:0;padding:19px 16px 6px;font-size:17px;font-weight:650;line-height:1.3}
+.kall-tank-warning p{margin:0;padding:0 16px 8px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.kall-tank-warning .kall-tank-warning-number{font-weight:600;padding-bottom:18px}
+.kall-tank-warning-actions{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #8885}
+.kall-tank-warning-actions button{width:100%;min-height:48px;padding:8px;color:#007aff;background:transparent;font-size:17px;cursor:pointer}
+.kall-tank-warning.dark-sheet .kall-tank-warning-actions button{color:#64aaff}
+.kall-tank-warning-actions button+button{border-left:1px solid #8885;font-weight:650}
+.kall-tank-warning-actions button:focus-visible{outline:2px solid #007aff;outline-offset:-3px}
 .denat-recipe-sheet.dark-sheet{background:#26262b;color:#f5f5f7}
 .denat-recipe-sheet h3{padding:14px;font-weight:650}
 .denat-recipe-sheet button{display:block;width:100%;min-height:44px;padding:10px 16px;border-top:1px solid #8885;font-size:14px;cursor:pointer}
