@@ -1657,7 +1657,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         return ok;
     }
     function persistDraft(target,fields,rev,defaults) {
-        storePending({...pendingDrafts.current,[target]:{fields,rev,defaults:{...defaults}}});
+        return storePending({...pendingDrafts.current,[target]:{fields,rev,defaults:{...defaults}}});
     }
     function forgetDraft(target) {
         const next={...pendingDrafts.current};
@@ -1671,7 +1671,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         setDrafts(old=>({...old,[sheet]:fields}));
     }
     function setPermanentValue(key,value) {
-        const next={...readWaterLocal(WATER_PERMANENT_KEY),...permanent,[key]:value};
+        const next={...permanent,...readWaterLocal(WATER_PERMANENT_KEY),[key]:value};
         setPermanent(next);
         setPermanentStorageError(!writeWaterLocal(WATER_PERMANENT_KEY,next));
     }
@@ -1818,7 +1818,10 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                     else if (Object.hasOwn(waterPhoto.cells,input.column)) delete fields[input.rawKey];
                 }
             }
-            if(importing && !hasDraft) persistDraft(sheet,fields,result.rev,{});
+            if(importing && !hasDraft && persistDraft(sheet,fields,result.rev,{})){
+                // The durable draft now owns the import. Do not replay an old photo URL after expiration.
+                if(location.hash.startsWith('#vizuzem='))history.replaceState(null,'',location.pathname+location.search);
+            }
             setDrafts(old=>({...old,[sheet]:fields}));
             setFinalizedSheets(old=>({...old,[sheet]:!!(result.rev && !result.deleted && !hasDraft && !importing)}));
             setRevisions(old=>({...old,[sheet]:hasDraft?pending.rev:result.rev}));
