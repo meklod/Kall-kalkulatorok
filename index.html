@@ -1238,7 +1238,7 @@ async function downloadCalculator(){
 }
 let kallToken='';
 try{sessionStorage.removeItem('kall-auth-v1');}catch{}
-function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
+function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}try{if(Object.keys(readWaterSession('kall-water-drafts-v1')).length && !window.confirm('A nem véglegesített vízüzemi piszkozatok kijelentkezéskor törlődnek. Folytatod?'))return;sessionStorage.removeItem('kall-water-drafts-v1');sessionStorage.removeItem('kall-water-selection-v1');sessionStorage.removeItem('kall-water-active-v1');}catch{}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.className='kall-login-screen';
@@ -1547,6 +1547,14 @@ function waterSdiIndex(first,second) {
     const result=(1-t1/t2)*(100/15);
     return Number.isFinite(result)?result.toFixed(2).replace('.',','):null;
 }
+const WATER_DRAFT_KEY='kall-water-drafts-v1';
+const WATER_SELECTION_KEY='kall-water-selection-v1';
+function readWaterSession(key) {
+    try {const value=JSON.parse(sessionStorage.getItem(key));return value && typeof value==='object' && !Array.isArray(value)?value:{};} catch {return {};}
+}
+function writeWaterSession(key,value) {
+    try {sessionStorage.setItem(key,JSON.stringify(value));return true;} catch {return false;}
+}
 function WaterMeasurements({globalResetKey,visible,isDark}) {
     const h = react_1.default.createElement;
     const [hardnessEdit, setHardnessEdit] = react_1.useState(null);
@@ -1561,9 +1569,10 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         return ()=>{if(dialog.open)dialog.close();};
     },[infoOpen,visible]);
     react_1.useEffect(()=>{if(!visible||globalResetKey)setInfoOpen(false);},[visible,globalResetKey]);
-    const [shift, setShift] = react_1.useState(waterPhoto?.shift || 'day');
+    const [initialSelection] = react_1.useState(()=>readWaterSession(WATER_SELECTION_KEY));
+    const [shift, setShift] = react_1.useState(waterPhoto?.shift || (initialSelection.shift==='night'?'night':'day'));
     const [today,setToday] = react_1.useState(waterToday);
-    const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || '');
+    const [openedDate,setOpenedDate] = react_1.useState(waterPhoto?.date || (/^\d{4}-\d{2}-\d{2}$/.test(initialSelection.date||'')?initialSelection.date:''));
     const date = openedDate || today;
     react_1.useEffect(()=>{
         const update=()=>setToday(waterToday());
@@ -1575,6 +1584,33 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const [drafts, setDrafts] = react_1.useState({});
     const day = shift === 'day';
     const sheet = date + '/' + shift;
+    const pendingDrafts=react_1.useRef(null);
+    if(pendingDrafts.current===null) pendingDrafts.current=readWaterSession(WATER_DRAFT_KEY);
+    const [draftStorageError,setDraftStorageError]=react_1.useState(false);
+    react_1.useEffect(()=>{
+        if(visible) {
+            writeWaterSession(WATER_SELECTION_KEY,{date:openedDate,shift});
+            try{sessionStorage.setItem('kall-water-active-v1','1');}catch{}
+        }
+    },[visible,openedDate,shift]);
+    function persistDraft(target,fields,rev,defaults) {
+        pendingDrafts.current={...pendingDrafts.current,[target]:{fields,rev,defaults:{...defaults}}};
+        setDraftStorageError(!writeWaterSession(WATER_DRAFT_KEY,pendingDrafts.current));
+    }
+    function forgetDraft(target) {
+        const next={...pendingDrafts.current};
+        delete next[target];
+        pendingDrafts.current=next;
+        setDraftStorageError(!writeWaterSession(WATER_DRAFT_KEY,next));
+    }
+    function editDraft(update) {
+        const fields=update(pendingDrafts.current[sheet]?.fields ?? drafts[sheet] ?? {});
+        persistDraft(sheet,fields,revisions[sheet],defaultEdits.current[sheet]);
+        setDrafts(old=>({...old,[sheet]:fields}));
+        // Pin a working sheet to its actual date, including across midnight.
+        writeWaterSession(WATER_SELECTION_KEY,{date,shift});
+        if(!openedDate) setOpenedDate(date);
+    }
     const sdiKey='Abszorberek után – 120 GAC/SDI index';
     const sdiOpen=!!(visible && sdiEdit && sdiEdit.sheet===sheet);
     react_1.useEffect(()=>{
@@ -1628,11 +1664,11 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const triplexRegeneration = sharedValue('triplexRegeneration',triplexKeys,String(commonDefaults.triplexRegeneration??'150'));
     function setBackwash(value) {
         markDefault('backwash');
-        setDrafts(old=>({...old,[sheet]:{...old[sheet],backwash:value}}));
+        editDraft(old=>({...old,backwash:value}));
     }
     function setCommonRegeneration(key,keys,value) {
         if(key==='triplexRegeneration') markDefault(key);
-        setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}}));
+        editDraft(old=>({...old,[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}));
     }
     function setDuplexRegeneration(value) {setCommonRegeneration('duplexRegeneration',duplexKeys,value);}
     function setTriplexRegeneration(value) {setCommonRegeneration('triplexRegeneration',triplexKeys,value);}
@@ -1679,6 +1715,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         if (!globalResetKey) return;
         resetGeneration.current++;
         setDrafts({});
+        pendingDrafts.current={};
+        setDraftStorageError(!writeWaterSession(WATER_DRAFT_KEY,{}));
         defaultEdits.current={};
         setHardnessEdit(null);
         dismissPhoto();
@@ -1694,8 +1732,11 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 setRevisions(old=>({...old,[sheet]:result.rev}));
                 return;
             }
-            let fields=storedWaterFields(result,day);
-            if(importing){
+            const pending=pendingDrafts.current[sheet];
+            const hasDraft=!!(pending && pending.fields && typeof pending.fields==='object' && Number.isSafeInteger(pending.rev));
+            let fields=hasDraft?{...pending.fields}:storedWaterFields(result,day);
+            if(hasDraft) defaultEdits.current[sheet]={...pending.defaults};
+            if(importing && !hasDraft){
                 fields.pressureRO=waterPhoto.ro;
                 const keys={...columnKeys,sav:'Feltöltés/SAV',lug:'Feltöltés/LÚG'};
                 for(const [column,value] of Object.entries(waterPhoto.cells)){
@@ -1706,8 +1747,15 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                     else if (Object.hasOwn(waterPhoto.cells,input.column)) delete fields[input.rawKey];
                 }
             }
+            if(importing && !hasDraft) persistDraft(sheet,fields,result.rev,{});
             setDrafts(old=>({...old,[sheet]:fields}));
-            setRevisions(old=>({...old,[sheet]:result.rev}));
+            setRevisions(old=>({...old,[sheet]:hasDraft?pending.rev:result.rev}));
+            if(hasDraft && importing) {
+                dismissPhoto();
+                setMessage('A korábbi helyi piszkozat megmaradt. Új fotóhoz előbb válaszd az Alaphelyzetet.');
+            } else if(hasDraft && pending.rev!==result.rev) {
+                setMessage('A közös mentés közben megváltozott. A piszkozat megmaradt; a mentés előtt egyeztesd az adatokat.');
+            }
         }).catch(()=>{if(active)setMessage('A mentett mérőlap betöltése sikertelen.');});
         return ()=>{active=false};
     },[sheet,ready,retry]);
@@ -1734,11 +1782,13 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                 if(result.waterDefaults.rev>=s.rev){Object.assign(s,result.waterDefaults);emit();}
             }
             if(changingDefaults && !result.waterDefaults){
+                persistDraft(sheet,fields,result.rev,defaultEdits.current[sheet]);
                 setMessage('A mérőlap mentve, de az alapértékek mentése nem igazolt. Próbáld újra.');
                 refreshList();
                 return;
             }
             delete defaultEdits.current[sheet];
+            forgetDraft(sheet);
             if(importing){
                 setPhotoSaved(true);
                 if(location.hash.startsWith('#vizuzem=')) history.replaceState(null,'',location.pathname+location.search);
@@ -1751,6 +1801,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     }
     async function loadSharedSheet(target) {
         if (!target) return;
+        if(pendingDrafts.current[target] && !window.confirm('Ehhez a mérőlaphoz nem véglegesített helyi piszkozat tartozik. Eldobod, és a közös mentést töltöd be?')) return;
         const generation=resetGeneration.current;
         const [targetDate,targetShift]=target.split('/');
         setBusy('load');
@@ -1764,6 +1815,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             }
             dismissPhoto();
             delete defaultEdits.current[target];
+            forgetDraft(target);
             setDrafts(old=>({...old,[target]:storedWaterFields(result,targetShift==='day')}));
             setRevisions(old=>({...old,[target]:result.rev}));
             setOpenedDate(targetDate);
@@ -1803,6 +1855,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         try {
             const result=await api({op:'waterDelete',name:'water:'+sheet,rev:revisions[sheet]});
             delete defaultEdits.current[sheet];
+            forgetDraft(sheet);
             setDrafts(old=>({...old,[sheet]:{}}));
             setRevisions(old=>({...old,[sheet]:result.rev}));
             setSavedSheets(old=>old.filter(id=>id!==sheet));
@@ -1822,6 +1875,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     }
     function clearForm() {
         delete defaultEdits.current[sheet];
+        forgetDraft(sheet);
         setDrafts(old=>({...old,[sheet]:{}}));
         setHardnessEdit(null);
         dismissPhoto();
@@ -1915,7 +1969,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
     const sdiResult=sdiEdit?waterSdiIndex(sdiEdit.first,sdiEdit.second):null;
     function applySdi(value) {
         if(!sdiOpen || !ready || busy || value===null) return;
-        setDrafts(old=>({...old,[sheet]:{...old[sheet],[sdiKey]:value}}));
+        editDraft(old=>({...old,[sdiKey]:value}));
         setMessage('');
         closeSdi();
     }
@@ -1933,9 +1987,9 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             setMessage('');
             if (hardnessInput) {
                 setHardnessEdit({key,raw:value});
-                setDrafts(old=>({...old,[sheet]:withWaterEdta(old[sheet],hardnessInput,value)}));
+                editDraft(old=>withWaterEdta(old,hardnessInput,value));
             } else {
-                setDrafts(old=>({...old,[sheet]:{...old[sheet],[key]:value}}));
+                editDraft(old=>({...old,[key]:value}));
             }
         }
         return h('div',{key,className:'water-field'},
@@ -2013,6 +2067,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
                             h('span',{className:'water-saved-info'},h('strong',null,savedDate.split('-').join('.')+'.'),h('small',null,savedShift==='day'?'Nappal · 07:00':'Éjszaka · 19:00')),
                             h('span',{className:'water-saved-arrow','aria-hidden':'true'},selected?'✓':'›'));
                     }))),document.body),
+        draftStorageError ? h('p',{className:'water-note',role:'alert'},'A helyi piszkozat nem tárolható. Frissítés előtt mentsd a mérőlapot.') :
+            pendingDrafts.current[sheet] && h('p',{className:'water-note',role:'status'},'Helyi piszkozat – frissítés után is megmarad ezen a böngészőfülön. A közös mentéshez nyomd meg a Mentés gombot.'),
         h('div',{className:'water-controls water-actions'},
             h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
             openedDate && h('button',{type:'button',disabled:busy,onClick:()=>openToday(shift)},'Mai mérőlap'),
@@ -2055,7 +2111,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
         group('Abszorberek után – 120 GAC',[...(day?['Vas','Mangán','Arzén']:[]),chlorine,'95F504 (m³)','95F505 (m³)','SDI index'],day?'DD DE DF DG DH DI DJ':'DG DH DI DJ'),
         day && group('120 mechanika',['Ammónia'],'DC'),
         h('label',null,'RO nyomásokhoz tartozó egység',h('select',{value:pressureRO,disabled:!ready||busy,onChange:e=>{
-            const value=e.target.value;setDrafts(old=>({...old,[sheet]:{...old[sheet],pressureRO:value}}));setMessage('');
+            const value=e.target.value;editDraft(old=>({...old,pressureRO:value}));setMessage('');
         }},h('option',{value:'1'},'RO 1'),h('option',{value:'2'},'RO 2'))),
         group('RO nyomások',[1,2,3,4,5].map(n=>n+'. nyomás'),pressureRO==='1'?'DN DO DP DQ DS':'DN EA EB EC EE'),
         group('1. RO után',ro,'DT DU DV DW DX DY DZ'),group('2. RO után',ro,'EF EG EH EI EJ EK EL'),
@@ -2073,7 +2129,8 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
 function App() {
     const [activeTopic, setActiveTopic] = (0, react_1.useState)(() => {
         const phone = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) || (window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width,window.screen.height)<600);
-        return waterPhoto || phone ? 'vizuzem' : 'kamiontoltes';
+        let lastWater=false;try{lastWater=sessionStorage.getItem('kall-water-active-v1')==='1';}catch{}
+        return waterPhoto || phone || lastWater ? 'vizuzem' : 'kamiontoltes';
     });
     const [globalResetKey, setGlobalResetKey] = (0, react_1.useState)(0);
     const [isDark, setIsDark] = (0, react_1.useState)(() => {
@@ -2098,6 +2155,7 @@ function App() {
         window.KallResetNotice();
     };
     const handleSelectTopic = (id) => {
+        try{sessionStorage.setItem('kall-water-active-v1',id==='vizuzem'?'1':'0');}catch{}
         setActiveTopic(id);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
