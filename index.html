@@ -1470,6 +1470,13 @@ async function refresh(){
    }
    if(!s.dirty&&!s.busy&&(remote.rev>s.rev||remote.rev===s.rev&&s.saved!==remote.saved)){Object.assign(s,remote);sharedLastChange=Date.now();}
   }
+  // A new slot can be absent until its first successful upload.
+  for(const [name,state] of slots){
+   if(isTruckSlot(name)&&state.uncertain&&!state.busy&&!Object.hasOwn(result.slots,name)){
+    const remote={rev:0,fields:{},saved:false};
+    Object.assign(state,remote);restoreTruckPending(name,remote);
+   }
+  }
   if(!truckRestored){
    truckRestored=true;
    for(const name of Object.keys(truckPending)){
@@ -1822,6 +1829,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const cloudRunning=react_1.useRef(false);
     const cloudMounted=react_1.useRef(true);
     const cloudSeen=react_1.useRef({});
+    const cloudSeenRev=react_1.useRef(-1);
     const [cloudState,setCloudState]=react_1.useState('pending');
     const syncNow=react_1.useRef(null);
     const viewRef=react_1.useRef(null);
@@ -2001,6 +2009,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                     }
                 }
                 cloudSeen.current=remoteSheets;
+                cloudSeenRev.current=remote.rev;
                 setCloudState(conflict?'conflict':Object.keys(remaining).length?'pending':'synced');
                 break;
             }
@@ -2011,15 +2020,13 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     react_1.useEffect(()=>{
         if(!visible)return;
         const sync=()=>syncNow.current?.();
-        let cloudRev=slot(WATER_CLOUD_SLOT).rev;
         const onShared=()=>{
-            const rev=slot(WATER_CLOUD_SLOT).rev;
-            if(rev!==cloudRev){cloudRev=rev;sync();}
+            if(slot(WATER_CLOUD_SLOT).rev>cloudSeenRev.current)sync();
         };
         const unsubscribe=subscribe(onShared);
         sync();
         const timer=setInterval(()=>{
-            if(Object.keys(outbox.current).length||Object.keys(readWaterLocal(WATER_PERMANENT_KEY)).length||cloudState==='offline')sync();
+            if(Object.keys(outbox.current).length||Object.keys(readWaterLocal(WATER_PERMANENT_KEY)).length||cloudState==='offline'||slot(WATER_CLOUD_SLOT).rev>cloudSeenRev.current)sync();
         },2000);
         window.addEventListener('focus',sync);
         window.addEventListener('online',sync);
@@ -2713,10 +2720,24 @@ const {sourceTankGrades} = require("../utils/truckCalculations");
 const numbers = Array.from(sourceTankGrades.keys());
 exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark}) {
     const h=React.createElement;
-    const [editing,setEditing]=React.useState(null);
+    // Unconfirmed tank text remains an input draft, not a confirmed source tank.
+    const inputSlot=id.startsWith('t')?'truck'+id.match(/^t(\d+)/)?.[1]:id.startsWith('d2-')?'denat2':'denat';
+    const rawKey='kall-truck-unconfirmed-tank-v1:'+id;
+    const initialTank=React.useRef(null);
+    if(initialTank.current===null){
+        try{
+            const raw=JSON.parse(localStorage.getItem(rawKey)||'null');
+            if(raw&&raw.rev===slot(inputSlot).rev&&typeof raw.text==='string'&&!slot(inputSlot).saved)initialTank.current={text:raw.text};
+            else {localStorage.removeItem(rawKey);initialTank.current={text:null};}
+        }catch{initialTank.current={text:null};}
+    }
+    const [editing,setEditing]=React.useState(initialTank.current.text);
     const [warning,setWarning]=React.useState(null);
-    const draft=React.useRef(null);
+    const draft=React.useRef(initialTank.current.text);
     const pending=React.useRef(null);
+    function saveRawTank(text){
+        try{if(text===null)localStorage.removeItem(rawKey);else localStorage.setItem(rawKey,JSON.stringify({rev:slot(inputSlot).rev,text}));}catch{}
+    }
     const dialog=React.useRef(null);
     React.useLayoutEffect(()=>{
         if(warning===null)return;
@@ -2730,6 +2751,7 @@ exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark
         if(draft.current===null && value) onSelect('');
         draft.current=text;
         setEditing(text);
+        saveRawTank(text);
     }
     function finish(advance=false) {
         if(pending.current!==null)return;
@@ -2740,6 +2762,7 @@ exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark
         const text=draft.current.trim();
         draft.current=null;
         if(!text || sourceTankGrades.has(text)){
+            saveRawTank(null);
             setEditing(null);
             onSelect(text);
             if(advance && text)document.getElementById(nextFieldId)?.focus();
@@ -2763,6 +2786,7 @@ exports.TankInput = function TankInput({id, nextFieldId, value, onSelect, isDark
         const text=pending.current;
         if(text===null)return;
         pending.current=null;
+        saveRawTank(null);
         dialog.current?.close();
         setWarning(null);
         setEditing(null);
