@@ -1550,6 +1550,25 @@ function waterSdiIndex(first,second) {
 const WATER_DRAFT_KEY='kall-water-shift-drafts-v2';
 const WATER_SELECTION_KEY='kall-water-shift-selection-v2';
 const WATER_PERMANENT_KEY='kall-water-permanent-defaults-v2';
+const WATER_CLOUD_SLOT='water-draft-shared-v1';
+const WATER_OUTBOX_KEY='kall-water-outbox-v1';
+function waterDraftDelta(before,after){
+    const patch={};
+    for(const key of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){
+        if(before?.[key]!==after?.[key])patch[key]=after?.[key]??null;
+    }
+    return patch;
+}
+function applyWaterDraftDelta(fields,patch){
+    const result={...fields};
+    for(const [key,value] of Object.entries(patch||{})){
+        if(value===null)delete result[key];else result[key]=value;
+    }
+    return result;
+}
+function cloudWaterSheets(remote,epoch){
+    return remote?.fields?.epoch===epoch && remote.fields.sheets && typeof remote.fields.sheets==='object'?remote.fields.sheets:{};
+}
 const waterClockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
 function waterActiveShift(now=new Date()) {
     const p=Object.fromEntries(waterClockFormat.formatToParts(now).map(x=>[x.type,x.value]));
@@ -1638,6 +1657,39 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const [draftStorageError,setDraftStorageError]=react_1.useState(false);
     const [permanent,setPermanent]=react_1.useState(()=>readWaterLocal(WATER_PERMANENT_KEY));
     const [permanentStorageError,setPermanentStorageError]=react_1.useState(false);
+    const outbox=react_1.useRef(null);
+    if(outbox.current===null){
+        const stored=readWaterLocal(WATER_OUTBOX_KEY);
+        outbox.current=stored.epoch===active.key?stored.ops||{}:{};
+        // Import locally stored drafts once; never resend an acknowledged cloud snapshot.
+        if(stored.epoch!==active.key){
+            for(const [key,entry] of Object.entries(pendingDrafts.current)){
+                if(entry && Number.isSafeInteger(entry.rev))outbox.current[key]={baseRev:entry.rev,patch:entry.fields,snapshot:entry.fields};
+            }
+            writeWaterLocal(WATER_OUTBOX_KEY,{epoch:active.key,ops:outbox.current});
+        }
+    }
+    const cloudRunning=react_1.useRef(false);
+    const cloudMounted=react_1.useRef(true);
+    const cloudSeen=react_1.useRef({});
+    const [cloudState,setCloudState]=react_1.useState('pending');
+    const syncNow=react_1.useRef(null);
+    const viewRef=react_1.useRef(null);
+    function writeOutbox(next){
+        outbox.current=next;
+        if(!writeWaterLocal(WATER_OUTBOX_KEY,{epoch:active.key,ops:next}))setDraftStorageError(true);
+    }
+    function queueCloud(target,entry){
+        const old=outbox.current[target];
+        const merged=entry.clear?entry:{...entry,patch:{...(old&&!old.clear&&old.baseRev===entry.baseRev?old.patch:{}),...entry.patch}};
+        writeOutbox({...outbox.current,[target]:merged});
+        setCloudState('pending');
+        queueMicrotask(()=>syncNow.current?.());
+    }
+    react_1.useEffect(()=>{
+        cloudMounted.current=true;
+        return ()=>{cloudMounted.current=false;};
+    },[]);
     react_1.useEffect(()=>{
         const sync=event=>{if(event.key===WATER_PERMANENT_KEY||event.key===null)setPermanent(readWaterLocal(WATER_PERMANENT_KEY));};
         window.addEventListener('storage',sync);
@@ -1657,12 +1709,16 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         return ok;
     }
     function persistDraft(target,fields,rev,defaults) {
+        const previous=pendingDrafts.current[target]?.fields??drafts[target]??{};
+        const patch=waterDraftDelta(previous,fields);
+        if(Number.isSafeInteger(rev))queueCloud(target,{baseRev:rev,patch,snapshot:fields});
         return storePending({...pendingDrafts.current,[target]:{fields,rev,defaults:{...defaults}}});
     }
-    function forgetDraft(target) {
+    function forgetDraft(target,baseRev=revisions[target]) {
         const next={...pendingDrafts.current};
         delete next[target];
         storePending(next);
+        if(Number.isSafeInteger(baseRev))queueCloud(target,{baseRev,clear:true});
     }
     function editDraft(update) {
         if(waterActiveShift().key!==active.key)return;
@@ -1674,6 +1730,8 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         const next={...permanent,...readWaterLocal(WATER_PERMANENT_KEY),[key]:value};
         setPermanent(next);
         setPermanentStorageError(!writeWaterLocal(WATER_PERMANENT_KEY,next));
+        setCloudState('pending');
+        queueMicrotask(()=>syncNow.current?.());
     }
     const sdiKey='Abszorberek után – 120 GAC/SDI index';
     const sdiOpen=!!(visible && sdiEdit && sdiEdit.sheet===sheet);
@@ -1694,6 +1752,119 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const importing = waterPhoto?.date===date && waterPhoto.shift===shift;
     const [photoSaved,setPhotoSaved] = react_1.useState(false);
     const ready = revisions[sheet] !== undefined;
+    viewRef.current={sheet,revisions,busy,ready};
+    async function syncPermanentDefaults(){
+        const local=readWaterLocal(WATER_PERMANENT_KEY);
+        const patch=Object.fromEntries(['backwash','triplexRegeneration'].filter(k=>typeof local[k]==='string'&&/^\d+(?:[.,]\d+)?$/.test(local[k].trim())).map(k=>[k,local[k].trim()]));
+        if(!Object.keys(patch).length)return;
+        for(let i=0;i<3;i++){
+            const prior=await api({op:'waterRead',name:'water-defaults'});
+            const fields={...prior.fields,...patch};
+            try{
+                const result=Object.keys(patch).every(k=>prior.fields?.[k]===patch[k])?prior:await api({op:'slot',name:'water-defaults',rev:prior.rev,fields});
+                const shared=slot('water-defaults');
+                if(result.rev>=shared.rev){Object.assign(shared,{rev:result.rev,fields});emit();}
+                const remaining=readWaterLocal(WATER_PERMANENT_KEY);
+                for(const key of Object.keys(patch))if(remaining[key]===local[key])delete remaining[key];
+                if(writeWaterLocal(WATER_PERMANENT_KEY,remaining)&&cloudMounted.current)setPermanent(remaining);
+                return;
+            }catch(e){if(e.status!==409||i===2)throw e;}
+        }
+    }
+    async function syncCloudDrafts(){
+        if(cloudRunning.current||!cloudMounted.current||waterActiveShift().key!==active.key)return;
+        cloudRunning.current=true;
+        try{
+            await syncPermanentDefaults();
+            let remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+            if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
+            for(let attempt=0;attempt<3;attempt++){
+                const ops={...outbox.current};
+                const sheets={...cloudWaterSheets(remote,active.key)};
+                const processed={};
+                let conflict=false;
+                for(const [target,op] of Object.entries(ops)){
+                    const final=await api({op:'waterRead',name:'water:'+target});
+                    if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
+                    const prior=sheets[target];
+                    if(op.clear){
+                        if(prior&&prior.baseRev<=op.baseRev)delete sheets[target];
+                        processed[target]=op;
+                    }else if(final.rev===op.baseRev){
+                        const base=prior?.baseRev===op.baseRev?prior.fields:op.snapshot;
+                        sheets[target]={baseRev:op.baseRev,fields:applyWaterDraftDelta(base,op.patch)};
+                        processed[target]=op;
+                    }else{
+                        conflict=true;
+                    }
+                }
+                const expire=remote.fields?.epoch!==active.key&&remote.fields?.epoch!==undefined;
+                const change=expire||JSON.stringify(sheets)!==JSON.stringify(cloudWaterSheets(remote,active.key));
+                if(change){
+                    try{
+                        const fields={epoch:active.key,sheets};
+                        const result=await api({op:'slot',name:WATER_CLOUD_SLOT,rev:remote.rev,fields});
+                        remote={rev:result.rev,fields};
+                    }catch(e){
+                        if(e.status!==409||attempt===2)throw e;
+                        remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+                        continue;
+                    }
+                }
+                if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
+                const remaining={...outbox.current};
+                for(const [target,op] of Object.entries(processed))if(remaining[target]===op)delete remaining[target];
+                if(Object.keys(processed).length)writeOutbox(remaining);
+                const remoteSheets=cloudWaterSheets(remote,active.key);
+                const view=viewRef.current;
+                if(view?.ready&&!view.busy&&!remaining[view.sheet]){
+                    const target=view.sheet;
+                    const entry=remoteSheets[target];
+                    const local=pendingDrafts.current[target];
+                    if(entry&&entry.baseRev===view.revisions[target]){
+                        if(JSON.stringify(local?.fields)!==JSON.stringify(entry.fields)){
+                            const fields=waterFields(entry.fields,target.endsWith('/day'));
+                            storePending({...pendingDrafts.current,[target]:{fields,rev:entry.baseRev,defaults:{}}});
+                            setDrafts(old=>({...old,[target]:fields}));
+                            setFinalizedSheets(old=>({...old,[target]:false}));
+                        }
+                    }else if(local && (!entry||entry.baseRev!==view.revisions[target])){
+                        // Another device cleared or finalized this draft. Reload the final baseline.
+                        const final=await api({op:'waterRead',name:'water:'+target});
+                        if(!cloudMounted.current||outbox.current[target]||waterActiveShift().key!==active.key)return;
+                        const next={...pendingDrafts.current};delete next[target];storePending(next);
+                        setDrafts(old=>({...old,[target]:storedWaterFields(final,target.endsWith('/day'))}));
+                        setRevisions(old=>({...old,[target]:final.rev}));
+                        setFinalizedSheets(old=>({...old,[target]:!!(final.rev&&!final.deleted)}));
+                    }else if(entry&&entry.baseRev!==view.revisions[target]){
+                        const final=await api({op:'waterRead',name:'water:'+target});
+                        if(!cloudMounted.current||outbox.current[target]||waterActiveShift().key!==active.key)return;
+                        if(entry.baseRev===final.rev){
+                            const fields=waterFields(entry.fields,target.endsWith('/day'));
+                            storePending({...pendingDrafts.current,[target]:{fields,rev:entry.baseRev,defaults:{}}});
+                            setDrafts(old=>({...old,[target]:fields}));
+                            setRevisions(old=>({...old,[target]:final.rev}));
+                            setFinalizedSheets(old=>({...old,[target]:false}));
+                        }
+                    }
+                }
+                cloudSeen.current=remoteSheets;
+                setCloudState(conflict?'conflict':Object.keys(remaining).length?'pending':'synced');
+                break;
+            }
+        }catch(e){if(cloudMounted.current)setCloudState('offline');}
+        finally{cloudRunning.current=false;}
+    }
+    syncNow.current=syncCloudDrafts;
+    react_1.useEffect(()=>{
+        if(!visible)return;
+        const sync=()=>syncNow.current?.();
+        sync();
+        const timer=setInterval(sync,2000);
+        window.addEventListener('focus',sync);
+        window.addEventListener('online',sync);
+        return ()=>{clearInterval(timer);window.removeEventListener('focus',sync);window.removeEventListener('online',sync);};
+    },[visible,active.key,sheet,ready,busy]);
     const [copyNotice,setCopyNotice] = react_1.useState('');
     const copyDialog = react_1.useRef(null);
     const duplexKeys = ['Ioncserélő · F171/Regenerálás (m³)','Ioncserélő · F172/Regenerálás (m³)'];
@@ -1787,6 +1958,10 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         resetGeneration.current++;
         setDrafts({});
         setFinalizedSheets({});
+        for(const target of new Set([...Object.keys(pendingDrafts.current),...Object.keys(cloudSeen.current)])){
+            const rev=revisions[target]??pendingDrafts.current[target]?.rev??cloudSeen.current[target]?.baseRev;
+            if(Number.isSafeInteger(rev))queueCloud(target,{baseRev:rev,clear:true});
+        }
         storePending({});
         defaultEdits.current={};
         setHardnessEdit(null);
@@ -1797,13 +1972,22 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         let active = true;
         const generation=resetGeneration.current;
         setMessage('');
-        if (date && !ready) api({op:'waterRead',name:'water:'+sheet}).then(result=>{
+        if (date && !ready) Promise.all([api({op:'waterRead',name:'water:'+sheet}),api({op:'waterRead',name:WATER_CLOUD_SLOT}).catch(()=>null)]).then(([result,remote])=>{
             if (!active) return;
             if (generation!==resetGeneration.current) {
                 setRevisions(old=>({...old,[sheet]:result.rev}));
                 return;
             }
-            const pending=pendingDrafts.current[sheet];
+            let pending=pendingDrafts.current[sheet];
+            const cloud=cloudWaterSheets(remote,waterActiveShift().key)[sheet];
+            if(remote&&!outbox.current[sheet]){
+                if(cloud?.baseRev===result.rev){
+                    pending={fields:waterFields(cloud.fields,day),rev:cloud.baseRev,defaults:{}};
+                    storePending({...pendingDrafts.current,[sheet]:pending});
+                }else if(pending){
+                    const next={...pendingDrafts.current};delete next[sheet];storePending(next);pending=undefined;
+                }
+            }
             const hasDraft=!!(pending && pending.fields && typeof pending.fields==='object' && Number.isSafeInteger(pending.rev));
             let fields=hasDraft?{...pending.fields}:storedWaterFields(result,day);
             if(hasDraft) defaultEdits.current[sheet]={...pending.defaults};
@@ -1871,7 +2055,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 return;
             }
             delete defaultEdits.current[sheet];
-            forgetDraft(sheet);
+            forgetDraft(sheet,result.rev);
             setFinalizedSheets(old=>({...old,[sheet]:true}));
             if(importing){
                 setPhotoSaved(true);
@@ -1939,7 +2123,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         try {
             const result=await api({op:'waterDelete',name:'water:'+sheet,rev:revisions[sheet]});
             delete defaultEdits.current[sheet];
-            forgetDraft(sheet);
+            forgetDraft(sheet,result.rev);
             setFinalizedSheets(old=>({...old,[sheet]:false}));
             setDrafts(old=>({...old,[sheet]:{}}));
             setRevisions(old=>({...old,[sheet]:result.rev}));
@@ -2154,7 +2338,8 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                             h('span',{className:'water-saved-arrow','aria-hidden':'true'},selected?'✓':'›'));
                     }))),document.body),
         draftStorageError ? h('p',{className:'water-note',role:'alert'},'A helyi piszkozat nem tárolható. Frissítés előtt mentsd a mérőlapot.') :
-            pendingDrafts.current[sheet] && h('p',{className:'water-note',role:'status'},'Helyi piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig. Mentés nélkül 06:00-kor vagy 18:00-kor törlődik.'),
+            pendingDrafts.current[sheet] && h('p',{className:'water-note',role:'status'},'Piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig. A közös szinkron állapota alább látható.'),
+        h('p',{className:'water-note',role:'status'},cloudState==='synced'?'Piszkozat szinkronizálva a Supabase-szel.':cloudState==='conflict'?'Piszkozatütközés – a helyi értékek megmaradtak. Ellenőrizd a közös mentést.':cloudState==='offline'?'Szinkron függőben – helyben tárolva, kapcsolat esetén újrapróbáljuk.':'Piszkozat szinkronizálása…'),
         h('p',{className:'water-note'},'Aktuális műszak: '+active.date+' · '+(active.shift==='day'?'06:00–18:00':'18:00–06:00')+' · Piszkozat törlése a műszak végén.'),
         h('div',{className:'water-controls water-actions'},
             h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
@@ -2181,7 +2366,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         infoOpen && visible && h('dialog',{ref:infoDialog,className:'water-info-dialog','aria-labelledby':'water-info-title',onCancel:e=>{e.preventDefault();setInfoOpen(false);}},
             h('h2',{id:'water-info-title'},'Vízüzem – Információ'),
             h('div',{className:'water-info-content'},
-        h('p',{className:'water-note'},'A szűrők és a triplex értéke helyben azonnal és műszakváltás után is megmarad; a Mentés a közös alapértékeket is frissíti. Minden egyéb beírt érték, köztük a duplex, helyi piszkozatként megmarad kijelentkezés és bezárás után is, de 06:00-kor és 18:00-kor törlődik, ha nem véglegesítetted. Az éjszakás mérőlap a műszak kezdőnapjához tartozik. A véglegesített mérőlapokat ez nem törli.'),
+        h('p',{className:'water-note'},'A szűrők és a triplex érvényes értékei automatikusan szinkronizálódnak és műszakváltás után is megmaradnak. Minden egyéb beírt érték, köztük a duplex, helyi és közös piszkozatként megmarad kijelentkezés és bezárás után is. 06:00-kor és 18:00-kor az előző műszak piszkozata többé nem jelenik meg. A Mentés véglegesíti a mérőlapot. Az éjszakás mérőlap a műszak kezdőnapjához tartozik.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
         day && h('p',{className:'water-note'},'A keménységmezőkbe az EDTA-fogyást írd be ml-ben. A mező a német keménységet (°dH) mutatja, és ez kerül az Excelbe.')),
             h('button',{type:'button',autoFocus:true,onClick:()=>setInfoOpen(false)},'Bezárás')),
