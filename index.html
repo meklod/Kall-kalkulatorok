@@ -1138,7 +1138,12 @@ const slots=new Map();
 const listeners=new Set();
 const logListeners=new Set();
 let log={active:[],archive:null}, wantArchive=false, polling=false;
-function emit(){for(const fn of listeners)fn();}
+const indicatorListeners=new Set();
+let sharedIndicatorConnection='pending';
+let waterIndicatorState='pending';
+function emitIndicator(){for(const fn of indicatorListeners)fn();}
+function subscribeIndicator(fn){indicatorListeners.add(fn);return ()=>indicatorListeners.delete(fn);}
+function emit(){for(const fn of listeners)fn();emitIndicator();}
 function subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
 function status(message){
  const el=document.getElementById('cloud-status');
@@ -1403,7 +1408,35 @@ function showTruckRecovery(){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  window.KallModal.open(dialog);
 }
+function syncIndicatorValue(scope){
+ if(scope==='water'){
+  if(waterIndicatorState==='error'||waterIndicatorState==='conflict')return waterIndicatorState;
+  if(sharedIndicatorConnection==='offline'||navigator.onLine===false)return 'offline';
+  return waterIndicatorState;
+ }
+ if(scope==='truck'&&truckStorageFailed)return 'error';
+ if((scope==='truck'&&hasTruckRecovery())||conflictNotice)return 'conflict';
+ if(sharedIndicatorConnection==='offline'||navigator.onLine===false)return 'offline';
+ if([...slots.entries()].some(([name,s])=>(scope!=='truck'||isTruckSlot(name)||name==='layout')&&(s.dirty||s.busy||s.uncertain)))return 'pending';
+ return sharedIndicatorConnection;
+}
+const indicatorLabels={
+ synced:['Szinkronizálva','A közös adatok szinkronizálva vannak.'],
+ pending:['Szinkronizálás…','A közös adatok betöltése vagy küldése folyamatban.'],
+ offline:['Kapcsolati hiba','A szinkronizálás függőben van. A helyi piszkozatot őrizd meg.'],
+ conflict:['Adatütközés','Másik eszközön is módosították az adatokat. Ellenőrizd a piszkozatot.'],
+ error:['Tárolási hiba','A helyi tárolás nem sikerült. Ne zárd be az oldalt mentés előtt.'],
+ local:['Helyi érték','Van még nem szinkronizált vagy érvénytelen helyi alapérték.']
+};
+function SyncIndicator({scope,compact=false}){
+ const value=React.useSyncExternalStore(subscribeIndicator,()=>syncIndicatorValue(scope));
+ const [label,detail]=indicatorLabels[value]||indicatorLabels.pending;
+ return React.createElement('span',{className:'kall-live-indicator'+(compact?' kall-live-indicator-compact':''),'data-state':value,role:'status','aria-label':'Szinkron állapota: '+label,title:detail},
+   React.createElement('span',{className:'kall-live-indicator-dot','aria-hidden':'true'}),
+   React.createElement('span',{className:'kall-live-indicator-text'},label));
+}
 function updateSharedStatus(message=''){
+ emitIndicator();
  const el=document.getElementById('cloud-status');
  if(truckStorageFailed)message='A helyi kamionpiszkozat tárolása sikertelen. Ne zárd be az oldalt szinkronizálás előtt.';
  if(!message&&hasTruckRecovery())message='Megőrzött helyi kamionpiszkozat – a közös adatok megváltoztak.';
@@ -1486,10 +1519,11 @@ async function refresh(){
    }
   }
   log={active:result.active,archive:result.archive??log.archive};
+  sharedIndicatorConnection='synced';
   emit();for(const fn of logListeners)fn(log);
   if(![...slots.values()].some(s=>s.dirty||s.busy))updateSharedStatus();
- }catch(e){updateSharedStatus(e.message);throw e;}
- finally{polling=false;}
+ }catch(e){sharedIndicatorConnection='offline';updateSharedStatus(e.message);throw e;}
+ finally{polling=false;emitIndicator();}
 }
 let conflictNotice=false;
 async function flush(name){
@@ -1501,17 +1535,20 @@ async function flush(name){
   if(!s.dirty||s.busy)return;
  }
  s.busy=true;s.dirty=false;
+ emitIndicator();
  const sent={...s.fields};const rev=s.rev;
  if(truck)pendingTruckFields(name,s,sent);
  try{
   const result=await api({op:'slot',name,fields:sent,rev,entry:s.entry});
   s.rev=result.rev;s.saved=false;s.uncertain=false;
+  sharedIndicatorConnection='synced';
   if(truck){
    if(s.dirty)pendingTruckFields(name,s);
    else writeTruckPending(name,null);
   }
   sharedLastChange=Date.now();
  }catch(e){
+  if(e.status!==409)sharedIndicatorConnection='offline';
   if(truck){
    s.dirty=true;s.uncertain=true;
    updateSharedStatus('Kamionpiszkozat helyben megőrizve. A közös adatok ellenőrzése folyamatban.');
@@ -1519,7 +1556,7 @@ async function flush(name){
    s.dirty=false;s.rev=-1;conflictNotice=true;
    updateSharedStatus('Ezt a kalkulátort közben máshol módosították. Ellenőrizd a közös mezőket, majd írd be újra a módosításodat.');
   }else{s.dirty=true;updateSharedStatus('Szinkronizálás függőben. Hagyd nyitva az oldalt az adatkapcsolat helyreállásáig.');}
- }finally{s.busy=false;}
+ }finally{s.busy=false;emitIndicator();}
  if(s.rev<0||s.uncertain)await refresh().catch(()=>{});
  if(s.dirty)scheduleTruckFlush(name,truck&&s.uncertain?1500:500);
 }
@@ -1553,7 +1590,8 @@ async function startShared(mount){
  catch{setTimeout(()=>startShared(mount),3000);return;}
  scheduleSharedRefresh(sharedPollDelay());
  window.addEventListener('focus',wakeShared);
- window.addEventListener('online',()=>{
+ window.addEventListener('offline',()=>{sharedIndicatorConnection='offline';emitIndicator();});
+ window.addEventListener('online',()=>{sharedIndicatorConnection='pending';emitIndicator();
   wakeShared();for(const [name,s] of slots)if(s.dirty)scheduleTruckFlush(name,100);
  });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeShared();});
@@ -1831,6 +1869,12 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const cloudSeen=react_1.useRef({});
     const cloudSeenRev=react_1.useRef(-1);
     const [cloudState,setCloudState]=react_1.useState('pending');
+    react_1.useLayoutEffect(()=>{
+        if(!visible)return;
+        const localDefaults=Object.keys(permanent||{}).length>0;
+        waterIndicatorState=draftStorageError||permanentStorageError?'error':cloudState==='synced'&&localDefaults?'local':cloudState;
+        emitIndicator();
+    },[visible,cloudState,draftStorageError,permanentStorageError,permanent]);
     const syncNow=react_1.useRef(null);
     const viewRef=react_1.useRef(null);
     function writeOutbox(next){
@@ -2518,10 +2562,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                             h('span',{className:'water-saved-info'},h('strong',null,savedDate.split('-').join('.')+'.'),h('small',null,savedShift==='day'?'Nappal · 07:00':'Éjszaka · 19:00')),
                             h('span',{className:'water-saved-arrow','aria-hidden':'true'},selected?'✓':'›'));
                     }))),document.body),
-        draftStorageError ? h('p',{className:'water-note',role:'alert'},'A helyi piszkozat nem tárolható. Frissítés előtt mentsd a mérőlapot.') :
-            pendingDrafts.current[sheet] && h('p',{className:'water-note',role:'status'},'Piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig. A közös szinkron állapota alább látható.'),
-        h('p',{className:'water-note',role:'status'},cloudState==='synced'?'Piszkozat szinkronizálva a Supabase-szel.':cloudState==='conflict'?'Piszkozatütközés – a helyi értékek megmaradtak. Ellenőrizd a közös mentést.':cloudState==='offline'?'Szinkron függőben – helyben tárolva, kapcsolat esetén újrapróbáljuk.':'Piszkozat szinkronizálása…'),
-        h('p',{className:'water-note'},'Aktuális műszak: '+active.date+' · '+(active.shift==='day'?'06:00–18:00':'18:00–06:00')+' · Piszkozat törlése a műszak végén.'),
+        draftStorageError && h('p',{className:'water-note',role:'alert'},'A helyi piszkozat nem tárolható. Frissítés előtt mentsd a mérőlapot.'),
         h('div',{className:'water-controls water-actions'},
             h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
             openedDate && h('button',{type:'button',disabled:busy,onClick:()=>openToday(shift)},'Mai mérőlap'),
@@ -2547,6 +2588,10 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         infoOpen && visible && h('dialog',{ref:infoDialog,className:'water-info-dialog','aria-labelledby':'water-info-title',onCancel:e=>{e.preventDefault();setInfoOpen(false);}},
             h('h2',{id:'water-info-title'},'Vízüzem – Információ'),
             h('div',{className:'water-info-content'},
+        h('p',{className:'water-note'},'Piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig.'),
+        h('p',{className:'water-note'},'Szinkron állapota: ',h(SyncIndicator,{scope:'water'})),
+        h('p',{className:'water-note'},cloudState==='synced'?'Piszkozat szinkronizálva a Supabase-szel.':cloudState==='conflict'?'Piszkozatütközés – a helyi értékek megmaradtak. Ellenőrizd a közös mentést.':cloudState==='offline'?'Szinkron függőben – helyben tárolva, kapcsolat esetén újrapróbáljuk.':'Piszkozat szinkronizálása…'),
+        h('p',{className:'water-note'},'Aktuális műszak: '+active.date+' · '+(active.shift==='day'?'06:00–18:00':'18:00–06:00')+' · Piszkozat törlése a műszak végén.'),
         h('p',{className:'water-note'},'A szűrők és a triplex érvényes értékei automatikusan szinkronizálódnak és műszakváltás után is megmaradnak. Minden egyéb beírt érték, köztük a duplex, helyi és közös piszkozatként megmarad kijelentkezés és bezárás után is. 06:00-kor és 18:00-kor az előző műszak piszkozata többé nem jelenik meg. A Mentés véglegesíti a mérőlapot. Az éjszakás mérőlap a műszak kezdőnapjához tartozik.'),
         h('p',{className:'water-note'},'A '+date+' '+(day?'07:00':'19:00')+' mérését az F'+excelRow+' cellába illeszd be. A másolat tartalmazza a '+protectedColumn+excelRow+' képletét. A köztes cellákat a beillesztés felülírja. A SAV és LÚG feltöltés csak a mentésbe kerül.'),
         day && h('p',{className:'water-note'},'A keménységmezőkbe az EDTA-fogyást írd be ml-ben. A mező a német keménységet (°dH) mutatja, és ez kerül az Excelbe.')),
@@ -2626,7 +2671,7 @@ function App() {
                                 ? 'border-transparent text-[#a0a1af] hover:text-[#f0f0f4]'
                                 : 'border-transparent text-[#475569] hover:text-[#0F172A]'}` }, topic.label));
                 })),
-                react_1.default.createElement("div", { className: "flex shrink-0 items-center gap-2 sm:gap-3" },
+                react_1.default.createElement("div", { className: "kall-header-actions flex shrink-0 items-center gap-2 sm:gap-3" },
                     session && react_1.default.createElement("form", { action: "/kijelentkezes", method: "post" },
                         react_1.default.createElement("input", {type:"hidden",name:"session",value:session}),
                         react_1.default.createElement("button", { type: "submit", className: "rounded-lg border px-2.5 py-2 text-xs font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#D62D36]" }, "Kijelentkezés")),
@@ -2643,6 +2688,7 @@ function App() {
                         react_1.default.createElement(lucide_react_1.RotateCcw, { className: "h-3.5 w-3.5 text-[#D62D36]", "aria-hidden": "true" }),
                         react_1.default.createElement("span", { className: "kall-reset-desktop" }, "\u00D6sszes alaphelyzet"),
                         react_1.default.createElement("span", { className: "kall-reset-mobile" }, "Alaphelyzet")),
+                    (activeTopic==='vizuzem'||activeTopic==='kamiontoltes') && react_1.default.createElement(SyncIndicator,{scope:activeTopic==='vizuzem'?'water':'truck',compact:true}),
                     react_1.default.createElement("button", {type:"button",onClick:kallLogout,className:"shrink-0 cursor-pointer rounded-md border border-[#D62D36] px-2 py-1 text-xs font-semibold whitespace-nowrap text-[#D62D36] sm:text-[13px]"}, "Kijelentkez\u00E9s")))),
         react_1.default.createElement("main", { id: "top", className: activeTopic === 'kamiontoltes' ? 'pb-16' : 'mx-auto max-w-[1280px] px-5 pt-7 pb-20 sm:px-8 sm:pt-10' },
             react_1.default.createElement("div", { className: activeTopic === 'kamiontoltes' ? 'mx-auto max-w-[1920px] px-4 pt-4 md:hidden' : 'md:hidden' },
@@ -5019,8 +5065,11 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                             react_1.default.createElement("h3",null,"Denaturált számítás"),
                             react_1.default.createElement("p",null,"Az értékek a feltöltött üzemi táblázatokon alapulnak."),
                             react_1.default.createElement("p",null,'A fotókon nyomtatott táblázati sorok elsőbbséget élveznek; a nem táblázati literértékek számított becslések. A Bitrex kamiononként egyszer számít.'),
+                            react_1.default.createElement("h3",null,"Szinkronizálás"),
+                            react_1.default.createElement("p",null,"Szinkron állapota: ",react_1.default.createElement(SyncIndicator,{scope:"truck"})),
+                            react_1.default.createElement("p",null,"A beírt kamionadatok automatikusan szinkronizálódnak a közös tárhellyel. A még nem szinkronizált értékek helyben megmaradnak oldalfrissítés, kijelentkezés és bezárás után is. Adatütközésnél ellenőrizd a megőrzött piszkozatot."),
                             react_1.default.createElement("h3",null,"Mentés és ellenőrzés"),
-                            react_1.default.createElement("p",null,(session?"A műszaknapló és az archívum minden gépen közös.":"A letöltött példány ebben a böngészőben ment.")+" A töltési eredmények üzemi ellenőrzést igényelnek."),
+                            react_1.default.createElement("p",null,"A műszaknapló és az archívum minden gépen közös. A töltési eredmények üzemi ellenőrzést igényelnek."),
                             react_1.default.createElement("button",{type:"button",className:"kall-truck-help-close",onClick:close},"Bezárás"))
                         : isRefSection ? react_1.default.createElement(TruckReferenceTables_1.TruckReferenceTables, { activeSection: logModal, isDark, onBack: close })
                         : showArchive ? (archiveRecords
@@ -6835,6 +6884,19 @@ dialog.kall-tank-warning.dark-sheet{background:#29292e;color:#f5f5f7}
 .water-info-dialog::backdrop{background:#0008}
 .water-sheet .water-info-dialog h2{margin:0 0 .75rem;font-size:1.15rem;font-weight:750}
 .water-sheet .water-info-content p{margin:0 0 .85rem;font-size:.9rem;line-height:1.45}
+.kall-live-indicator{display:inline-flex;align-items:center;gap:6px;max-width:100%;font-size:12px;font-weight:650;line-height:1.3;white-space:nowrap;vertical-align:middle;color:#64748b}
+.kall-live-indicator-dot{width:8px;height:8px;border-radius:50%;background:#d97706;flex:none}
+.kall-live-indicator[data-state="synced"]{color:#167244}
+.kall-live-indicator[data-state="synced"] .kall-live-indicator-dot{background:#22a461}
+.kall-live-indicator[data-state="offline"],.kall-live-indicator[data-state="error"],.kall-live-indicator[data-state="conflict"]{color:#b43e48}
+.kall-live-indicator[data-state="offline"] .kall-live-indicator-dot,.kall-live-indicator[data-state="error"] .kall-live-indicator-dot,.kall-live-indicator[data-state="conflict"] .kall-live-indicator-dot{background:#e05662}
+.kall-theme-dark .kall-live-indicator{color:#f3c879}
+.kall-theme-dark .kall-live-indicator[data-state="synced"]{color:#7ed9a2}
+.kall-theme-dark .kall-live-indicator[data-state="offline"],.kall-theme-dark .kall-live-indicator[data-state="error"],.kall-theme-dark .kall-live-indicator[data-state="conflict"]{color:#ff9da7}
+.kall-live-indicator-compact{flex:none;padding:4px 6px;font-size:11px}
+@media(max-width:767px){#root>div>header .kall-header-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0;flex-shrink:1}.kall-live-indicator-compact{padding:3px 4px;font-size:10px;gap:4px}}
+@media(min-width:768px) and (max-width:1150px){#root>div>header>div{flex-wrap:wrap}#root>div>header .kall-header-actions{margin-left:auto}}
+
 .water-sheet .water-info-dialog button{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);font-weight:700;cursor:pointer}
 .water-sheet .water-copy-dialog h2{margin:0;padding:20px 20px 0;font-size:1.1rem;font-weight:650}
 .water-sheet .water-copy-dialog p{margin:0;padding:8px 20px 18px;color:#b91c1c;line-height:1.45}
