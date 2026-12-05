@@ -1272,6 +1272,7 @@ function offlineFinalDecision(job,final,cloud,target){
  // If the original shift has expired, a different epoch is not an edit of this old draft.
  if(current&&!sameOfflineWater(current.fields,job.baseline?.fields)&&!sameOfflineWater(current.fields,job.fields))return 'conflict';
  if(current&&job.baseline&&current.baseRev!==job.baseline.baseRev)return 'conflict';
+ if(!current&&job.baseline&&cloud?.fields?.epoch===job.epoch)return 'conflict';
  return 'write';
 }
 async function replayOfflineWaterFinals(){
@@ -2408,11 +2409,11 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
             }
             let pending=pendingDrafts.current[sheet];
             const cloud=cloudWaterSheets(remote,waterActiveShift().key)[sheet];
-            if(remote&&!remote.__offline&&!result.__offline&&!outbox.current[sheet]){
+            if(remote&&(!remote.__offline&&!result.__offline||!pending)&&!outbox.current[sheet]){
                 if(cloud?.baseRev===result.rev){
                     pending={fields:waterFields(cloud.fields,day),rev:cloud.baseRev,defaults:{}};
                     storePending({...pendingDrafts.current,[sheet]:pending});
-                }else if(pending){
+                }else if(pending&&!remote.__offline&&!result.__offline){
                     const next={...pendingDrafts.current};delete next[sheet];storePending(next);pending=undefined;
                 }
             }
