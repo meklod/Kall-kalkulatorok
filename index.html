@@ -1242,6 +1242,81 @@ async function downloadCalculator(){
  } catch {window.alert('A HTML letöltése sikertelen. Lépj be újra, majd ismételd meg a letöltést.');}
 }
 let kallToken='';
+const OFFLINE_GRANT_KEY='kall-offline-grant-v1',OFFLINE_CACHE_KEY='kall-offline-cache-v1';
+let offlineKey=null,offlineUntil=0,offlineCache={},offlineCacheWrite=Promise.resolve();
+const offlineEncoder=new TextEncoder(),offlineDecoder=new TextDecoder();
+function offlineB64(bytes){return btoa(Array.from(new Uint8Array(bytes),b=>String.fromCharCode(b)).join(''));}
+function offlineUnb64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
+function offlineStored(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
+async function offlineDerive(password,salt){
+ const base=await crypto.subtle.importKey('raw',offlineEncoder.encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function offlineSeal(key,value){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,offlineEncoder.encode(JSON.stringify(value)));
+ return {iv:offlineB64(iv),data:offlineB64(data)};
+}
+async function offlineOpen(key,record){
+ if(!record||typeof record.iv!=='string'||typeof record.data!=='string')throw Error('Missing local cache');
+ return JSON.parse(offlineDecoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:offlineUnb64(record.iv)},key,offlineUnb64(record.data))));
+}
+function offlineGrantValid(){return !!offlineKey&&Date.now()<offlineUntil;}
+async function enrollOffline(password,token){
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const key=await offlineDerive(password,salt);
+ const until=Math.min(Date.now()+86400000,Number(token.split('.')[0]));
+ if(!Number.isFinite(until)||until<=Date.now())throw Error('Invalid offline expiry');
+ const sealed=await offlineSeal(key,{token,until});
+ localStorage.setItem(OFFLINE_GRANT_KEY,JSON.stringify({salt:offlineB64(salt),...sealed}));
+ localStorage.removeItem(OFFLINE_CACHE_KEY);
+ offlineKey=key;offlineUntil=until;offlineCache={};
+}
+async function unlockOffline(password){
+ const grant=offlineStored(OFFLINE_GRANT_KEY);
+ if(!grant||typeof grant.salt!=='string')return false;
+ try{
+  const key=await offlineDerive(password,offlineUnb64(grant.salt));
+  const value=await offlineOpen(key,grant);
+  if(!Number.isFinite(value.until)||Date.now()>=value.until||typeof value.token!=='string')return false;
+  const cached=await offlineOpen(key,offlineStored(OFFLINE_CACHE_KEY));
+  if(!cached?.data?.shared)return false;
+  offlineKey=key;offlineUntil=value.until;offlineCache=cached.data;kallToken=value.token;return true;
+ }catch{return false;}
+}
+function offlineCacheName(body){
+ if(!body)return 'shared';
+ if(body.op==='waterList')return 'waterList';
+ if(body.op==='waterRead'&&typeof body.name==='string')return 'read:'+body.name;
+ return null;
+}
+function rememberOfflineRead(body,result){
+ if(!offlineGrantValid())return;
+ const name=offlineCacheName(body);if(!name||JSON.stringify(offlineCache[name])===JSON.stringify(result))return;
+ offlineCache={...offlineCache,[name]:result};
+ const reads=Object.keys(offlineCache).filter(k=>k.startsWith('read:water:'));
+ for(const key of reads.slice(0,Math.max(0,reads.length-40)))delete offlineCache[key];
+ const key=offlineKey,until=offlineUntil,snapshot={...offlineCache};
+ offlineCacheWrite=offlineCacheWrite.catch(()=>{}).then(async()=>{
+  if(offlineKey!==key||!offlineGrantValid())return;
+  const sealed=await offlineSeal(key,{until,data:snapshot});
+  if(offlineKey===key&&offlineGrantValid())localStorage.setItem(OFFLINE_CACHE_KEY,JSON.stringify(sealed));
+ }).catch(()=>{});
+}
+function offlineRead(body){
+ if(!offlineGrantValid())throw Error('Az offline hozzáférés lejárt, online bejelentkezés szükséges.');
+ const name=offlineCacheName(body);
+ if(!name)throw Error('A művelethez internetkapcsolat szükséges.');
+ let data=offlineCache[name];
+ if(!data&&body?.op==='waterRead'&&/^water:\d{4}-\d{2}-\d{2}\/(day|night)$/.test(body.name))data={rev:0,fields:{},offlineUnknown:true};
+ if(!data&&body?.op==='waterRead'&&body.name==='water-draft-shared-v1')data={rev:0,fields:{}};
+ if(!data&&body?.op==='waterList')data={sheets:[]};
+ if(!data)throw Error('Ez az adat még nincs letöltve offline használathoz.');
+ if(!body)data={...data,active:(data.active||[]).filter(row=>row.activeShift===localShift(Date.now()))};
+ return {...data,__offline:true};
+}
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./kall-sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{});
+
 try{sessionStorage.removeItem('kall-auth-v1');}catch{}
 function kallLogout(){if(truckStorageFailed||[...slots.entries()].some(([name,s])=>!isTruckSlot(name)&&(s.dirty||s.busy))){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
 function kallLogin(){
@@ -1253,6 +1328,7 @@ function kallLogin(){
    <form>
      <label for="kall-password">Jelszó</label>
      <div class="kall-login-field"><svg class="kall-login-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><input id="kall-password" type="password" required autocomplete="current-password" placeholder="Jelszó megadása" autocapitalize="none" spellcheck="false"><button class="kall-login-reveal" type="button" aria-label="Jelszó megjelenítése" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="kall-login-eye-slash" d="M3 3l18 18"/></svg></button></div>
+     <label class="kall-offline-optin" style="display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0 12px"><input id="kall-offline-trusted" type="checkbox" style="width:16px;height:16px;flex:none">Offline hozzáférés ezen a megbízható eszközön (24 óra)</label>
      <button class="kall-login-submit" type="submit"><span>Belépés</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
      <p class="kall-login-error" role="alert"></p>
    </form>
@@ -1268,16 +1344,46 @@ function kallLogin(){
  function fitLogin(){const h=viewport?.height||window.innerHeight;const keyboard=window.innerHeight-h>100;const usable=Math.max(1,h-(keyboard&&h>250?36:0));panel.style.height=usable+'px';panel.style.top=(viewport?.offsetTop||0)+'px';panel.style.left=(viewport?.offsetLeft||0)+'px';panel.style.width=(viewport?.width||window.innerWidth)+'px';panel.classList.toggle('kall-login-short',usable<520);panel.classList.toggle('kall-login-tight',usable<350);panel.classList.toggle('kall-login-ultra',usable<200);}
  function removeLogin(){viewport?.removeEventListener('resize',fitLogin);viewport?.removeEventListener('scroll',fitLogin);window.removeEventListener('resize',fitLogin);document.removeEventListener('touchmove',preventLoginScroll,true);document.removeEventListener('wheel',preventLoginScroll,true);input.blur();panel.remove();document.documentElement.classList.remove('kall-login-locked');document.body.classList.remove('kall-login-locked');window.KallSyncKeyboard?.();}
  viewport?.addEventListener('resize',fitLogin);viewport?.addEventListener('scroll',fitLogin);window.addEventListener('resize',fitLogin);fitLogin();
- form.onsubmit=async e=>{e.preventDefault();button.disabled=true;button.querySelector('span').textContent='Belépés…';msg.textContent='';try{const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password:input.value}),cache:'no-store'});if(!response.ok){msg.textContent=response.status===401?'Hibás jelszó.':'A belépés nem elérhető.';return;}const data=await response.json();if(!data.token)throw Error();kallToken=data.token;input.value='';removeLogin();resolve();}catch{msg.textContent='Kapcsolati hiba.';}finally{button.disabled=false;button.querySelector('span').textContent='Belépés';}};
+ const trust=panel.querySelector('#kall-offline-trusted');trust.checked=!!offlineStored(OFFLINE_GRANT_KEY);
+ form.onsubmit=async e=>{
+  e.preventDefault();button.disabled=true;button.querySelector('span').textContent='Belépés…';msg.textContent='';
+  const password=input.value;
+  try{
+   let response;
+   try{if(navigator.onLine!==false)response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'login',password}),cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{}
+   if(response?.status===401){msg.textContent='Hibás jelszó.';return;}
+   if(response?.ok){
+    const data=await response.json();if(!data.token)throw Error();
+    kallToken=data.token;
+    if(trust.checked){try{await enrollOffline(password,data.token);}catch{window.alert('Az offline hozzáférést ezen az eszközön nem sikerült beállítani. Az online belépés sikeres.');}}
+    else{try{localStorage.removeItem(OFFLINE_GRANT_KEY);localStorage.removeItem(OFFLINE_CACHE_KEY);}catch{}}
+   }else if(!response||response.status>=500){
+    if(!trust.checked||!await unlockOffline(password)){msg.textContent='Nincs kapcsolat vagy az offline hozzáférés nem elérhető. Online belépés szükséges.';return;}
+   }else{msg.textContent='A belépés nem elérhető.';return;}
+   input.value='';removeLogin();resolve();
+  }catch{msg.textContent='Kapcsolati vagy helyi tárolási hiba.';}
+  finally{button.disabled=false;button.querySelector('span').textContent='Belépés';}
+ };
  });
 }
-async function api(body){
- const response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared'+(!body && wantArchive?'?archive=1':''),{
-  method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+kallToken},body:body?JSON.stringify(body):undefined,cache:'no-store'
- });
- if(response.status===401){sessionStorage.removeItem('kall-auth-v1');kallToken='';if(document.getElementById('root')?.hasChildNodes())location.reload();} 
- if(!response.ok){const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;}
+async function api(body,options={}){
+ let response;
+ try{
+  if(navigator.onLine===false)throw Error('Offline');
+  response=await fetch('https://pcmeneguuxhhyavvghxs.supabase.co/functions/v1/kall-shared'+(!body && wantArchive?'?archive=1':''),{
+   method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+kallToken},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(12000)
+  });
+ }catch(error){
+  if(!options.onlineOnly&&offlineCacheName(body))return offlineRead(body);
+  throw error;
+ }
+ if(response.status===401){sessionStorage.removeItem('kall-auth-v1');kallToken='';offlineKey=null;offlineUntil=0;if(document.getElementById('root')?.hasChildNodes())location.reload();}
+ if(!response.ok){
+  if(response.status>=500&&!options.onlineOnly&&offlineCacheName(body))return offlineRead(body);
+  const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;
+ }
  const result=await response.json();
+ rememberOfflineRead(body,result);
  if(body&&['slot','waterDelete','save','delete','clear','import'].includes(body.op))notifySharedWrite();
  return result;
 }
@@ -1495,6 +1601,20 @@ async function refresh(){
  polling=true;
  try{
   const result=await api();
+  if(result.__offline){
+   if(!truckRestored){
+    for(const [name,remote] of Object.entries(result.slots||{}))Object.assign(slot(name),remote);
+    for(const [name,pending] of Object.entries(truckPending)){
+     if(!isTruckSlot(name)||pending.conflict)continue;
+     const target=slot(name);target.fields={...pending.fields};target.rev=pending.baseRev;target.dirty=true;target.uncertain=true;target.saved=false;
+    }
+    truckRestored=true;
+    log={active:result.active||[],archive:result.archive??null};
+    emit();for(const fn of logListeners)fn(log);
+   }
+   sharedIndicatorConnection='offline';updateSharedStatus('Offline üzemmód – a helyi adatok elérhetők; a közös mentés a kapcsolat helyreállásakor folytatódik.');
+   return;
+  }
   for(const [name,remote] of Object.entries(result.slots)){
    const s=slot(name);
    if(name==='mix' && remote.fields.target==='') remote.fields.target='90';
@@ -1531,7 +1651,7 @@ async function flush(name){
  if(s.busy||!s.dirty)return;
  if(truck&&s.uncertain){
   await refresh().catch(()=>{});
-  if(s.uncertain){scheduleTruckFlush(name,1500);return;}
+  if(s.uncertain){scheduleTruckFlush(name,navigator.onLine===false?10000:1500);return;}
   if(!s.dirty||s.busy)return;
  }
  s.busy=true;s.dirty=false;
@@ -1956,11 +2076,12 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const ready = revisions[sheet] !== undefined;
     viewRef.current={sheet,revisions,busy,ready};
     async function syncPermanentDefaults(){
+        if(navigator.onLine===false)throw Error('Offline');
         const local=readWaterLocal(WATER_PERMANENT_KEY);
         const patch=Object.fromEntries(['backwash','triplexRegeneration'].filter(k=>typeof local[k]==='string'&&/^\d+(?:[.,]\d+)?$/.test(local[k].trim())).map(k=>[k,local[k].trim()]));
         if(!Object.keys(patch).length)return;
         for(let i=0;i<3;i++){
-            const prior=await api({op:'waterRead',name:'water-defaults'});
+            const prior=await api({op:'waterRead',name:'water-defaults'},{onlineOnly:true});
             const fields={...prior.fields,...patch};
             try{
                 const result=Object.keys(patch).every(k=>prior.fields?.[k]===patch[k])?prior:await api({op:'slot',name:'water-defaults',rev:prior.rev,fields});
@@ -1978,7 +2099,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         cloudRunning.current=true;
         try{
             await syncPermanentDefaults();
-            let remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+            let remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT},{onlineOnly:true});
             if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
             for(let attempt=0;attempt<3;attempt++){
                 const ops={...outbox.current};
@@ -1986,7 +2107,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 const processed={};
                 let conflict=false;
                 for(const [target,op] of Object.entries(ops)){
-                    const final=await api({op:'waterRead',name:'water:'+target});
+                    const final=await api({op:'waterRead',name:'water:'+target},{onlineOnly:true});
                     if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
                     const prior=sheets[target];
                     if(op.clear){
@@ -2011,7 +2132,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                         remote={rev:result.rev,fields};
                     }catch(e){
                         if(e.status!==409||attempt===2)throw e;
-                        remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+                        remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT},{onlineOnly:true});
                         continue;
                     }
                 }
@@ -2034,14 +2155,14 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                         }
                     }else if(local && (!entry||entry.baseRev!==view.revisions[target])){
                         // Another device cleared or finalized this draft. Reload the final baseline.
-                        const final=await api({op:'waterRead',name:'water:'+target});
+                        const final=await api({op:'waterRead',name:'water:'+target},{onlineOnly:true});
                         if(!cloudMounted.current||outbox.current[target]||waterActiveShift().key!==active.key)return;
                         const next={...pendingDrafts.current};delete next[target];storePending(next);
                         setDrafts(old=>({...old,[target]:storedWaterFields(final,target.endsWith('/day'))}));
                         setRevisions(old=>({...old,[target]:final.rev}));
                         setFinalizedSheets(old=>({...old,[target]:!!(final.rev&&!final.deleted)}));
                     }else if(entry&&entry.baseRev!==view.revisions[target]){
-                        const final=await api({op:'waterRead',name:'water:'+target});
+                        const final=await api({op:'waterRead',name:'water:'+target},{onlineOnly:true});
                         if(!cloudMounted.current||outbox.current[target]||waterActiveShift().key!==active.key)return;
                         if(entry.baseRev===final.rev){
                             const fields=waterFields(entry.fields,target.endsWith('/day'));
@@ -2195,7 +2316,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
             }
             let pending=pendingDrafts.current[sheet];
             const cloud=cloudWaterSheets(remote,waterActiveShift().key)[sheet];
-            if(remote&&!outbox.current[sheet]){
+            if(remote&&!remote.__offline&&!result.__offline&&!outbox.current[sheet]){
                 if(cloud?.baseRev===result.rev){
                     pending={fields:waterFields(cloud.fields,day),rev:cloud.baseRev,defaults:{}};
                     storePending({...pendingDrafts.current,[sheet]:pending});
