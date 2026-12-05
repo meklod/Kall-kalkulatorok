@@ -1238,7 +1238,7 @@ async function downloadCalculator(){
 }
 let kallToken='';
 try{sessionStorage.removeItem('kall-auth-v1');}catch{}
-function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
+function kallLogout(){if(truckStorageFailed||[...slots.entries()].some(([name,s])=>!isTruckSlot(name)&&(s.dirty||s.busy))){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.className='kall-login-screen';
@@ -1272,7 +1272,9 @@ async function api(body){
  });
  if(response.status===401){sessionStorage.removeItem('kall-auth-v1');kallToken='';if(document.getElementById('root')?.hasChildNodes())location.reload();} 
  if(!response.ok){const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;}
- return response.json();
+ const result=await response.json();
+ if(body&&['slot','waterDelete','save','delete','clear','import'].includes(body.op))notifySharedWrite();
+ return result;
 }
 
 window.KallPush=(()=>{
@@ -1336,10 +1338,125 @@ window.KallPush=(()=>{
  return {open,start,cancel};
 })();
 
+const TRUCK_OUTBOX_KEY='kall-truck-pending-v1';
+const isTruckSlot=name=>/^(truck[12]|denat|denat2)$/.test(name);
+function readTruckOutbox(){
+ try{const data=JSON.parse(localStorage.getItem(TRUCK_OUTBOX_KEY)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{};}catch{return {};}
+}
+let truckPending=readTruckOutbox();
+let truckStorageFailed=false;
+function writeTruckPending(name,entry){
+ const next=readTruckOutbox();
+ if(entry)next[name]=entry;else delete next[name];
+ truckPending=next;
+ try{localStorage.setItem(TRUCK_OUTBOX_KEY,JSON.stringify(next));truckStorageFailed=false;return true;}catch{truckStorageFailed=true;return false;}
+}
+function sameTruckFields(a,b){
+ const keys=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);
+ return [...keys].every(k=>JSON.stringify(a?.[k])===JSON.stringify(b?.[k]));
+}
+function truckRecoveryDecision(pending,remote){
+ if(!pending||!Number.isSafeInteger(pending.baseRev)||!pending.fields||typeof pending.fields!=='object')return 'invalid';
+ if(pending.conflict)return 'conflict';
+ if(!remote.saved&&remote.rev===pending.baseRev)return 'restore';
+ if(!remote.saved&&remote.rev===pending.baseRev+1&&pending.sent&&sameTruckFields(remote.fields,pending.sent)){
+  return sameTruckFields(pending.fields,pending.sent)?'ack':'rebase';
+ }
+ if(remote.rev>=pending.baseRev+1&&sameTruckFields(remote.fields,pending.fields))return 'ack';
+ return 'conflict';
+}
 function slot(name){
  if(!slots.has(name))slots.set(name,{fields:{},rev:0,dirty:false,busy:false,saved:false,entry:null});
  return slots.get(name);
 }
+function pendingTruckFields(name,s,sent){
+ const prior=truckPending[name];
+ const entry={baseRev:s.rev,fields:{...s.fields},sent:sent??(prior?.baseRev===s.rev?prior.sent:undefined),conflict:false};
+ writeTruckPending(name,entry);
+ return entry;
+}
+function hasTruckRecovery(){return Object.keys(truckPending).some(name=>isTruckSlot(name)&&truckPending[name]?.conflict);}
+function showTruckRecovery(){
+ const names=Object.keys(truckPending).filter(n=>isTruckSlot(n)&&truckPending[n]?.conflict);
+ const name=names[0];if(!name)return;
+ const entry=truckPending[name];
+ const label=name.startsWith('truck')?name.slice(5)+'. normál kamion':name==='denat2'?'2. denaturált kamion':'1. denaturált kamion';
+ const text=JSON.stringify({kalkulator:label,adatok:entry.fields},null,2);
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='max-width:min(440px,calc(100vw - 24px));max-height:85dvh;margin:auto;border:0;border-radius:20px;padding:20px;background:#252630;color:#f5f5f7;overflow:auto;box-shadow:0 12px 48px #0005';
+ const h=document.createElement('h3');h.textContent='Megőrzött kamionpiszkozat – '+label;h.style.cssText='font-size:17px;font-weight:700;margin-bottom:8px';
+ const p=document.createElement('p');p.textContent='A közös adatok időközben változtak. A helyi piszkozat nem írta felül a másik eszköz adatait. Másold ki vagy csak ellenőrzés után állítsd vissza.';
+ const pre=document.createElement('pre');pre.textContent=text;pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:35dvh;overflow:auto;font-size:12px;background:#16171d;padding:10px;border-radius:8px;margin:12px 0';
+ const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='padding:10px 12px;border-radius:9px;background:#3659b5;color:white;font-size:14px';b.onclick=fn;buttons.append(b);};
+ button('Másolás',async()=>{try{await navigator.clipboard.writeText(text);p.textContent='A piszkozat a vágólapra került.';}catch{p.textContent='Jelöld ki a fenti adatokat, és másold ki kézzel.';}});
+ button('Visszaállítás',()=>{
+  const current=slot(name);
+  if(current.busy||current.dirty||current.saved||current.rev<0){p.textContent='A közös kalkulátor éppen ment vagy nem elérhető. Most nem állítható vissza.';return;}
+  if(!window.confirm('Biztosan felülírod a jelenlegi kamionmezőket a régi piszkozattal? Ha a töltést már rögzítették, ismételt mentést okozhat.'))return;
+  current.fields={...entry.fields};current.dirty=true;current.saved=false;current.uncertain=false;
+  pendingTruckFields(name,current);emit();scheduleTruckFlush(name,100);dialog.close();updateSharedStatus();
+ });
+ button('Elvetés',()=>{if(window.confirm('Biztosan törlöd ezt a helyi piszkozatot?')){writeTruckPending(name,null);dialog.close();updateSharedStatus();}});
+ button('Bezárás',()=>dialog.close());
+ dialog.append(h,p,pre,buttons);document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ window.KallModal.open(dialog);
+}
+function updateSharedStatus(message=''){
+ const el=document.getElementById('cloud-status');
+ if(truckStorageFailed)message='A helyi kamionpiszkozat tárolása sikertelen. Ne zárd be az oldalt szinkronizálás előtt.';
+ if(!message&&hasTruckRecovery())message='Megőrzött helyi kamionpiszkozat – a közös adatok megváltoztak.';
+ if(!message&&conflictNotice)message='A kalkulátort közben máshol módosították. Ellenőrizd a közös adatokat.';
+ status(message);
+ if(hasTruckRecovery()){
+  const button=document.createElement('button');button.type='button';button.textContent='Piszkozat megtekintése';button.style.cssText='margin-left:10px;padding:5px 10px;border:1px solid currentColor;border-radius:7px';button.onclick=showTruckRecovery;el.append(button);el.hidden=false;
+ }
+}
+let sharedLastChange=Date.now();
+let sharedTimer=null;
+let sharedWakeTimer=null;
+let sharedChannel=null;
+try{sharedChannel=new BroadcastChannel('kall-shared-invalidate-v1');}catch{}
+function notifySharedWrite(){
+ sharedLastChange=Date.now();
+ try{sharedChannel?.postMessage({type:'refresh'});}catch{}
+}
+function scheduleSharedRefresh(delay){
+ clearTimeout(sharedTimer);
+ sharedTimer=setTimeout(async()=>{
+  if(!document.hidden){try{await refresh();}catch{}}
+  scheduleSharedRefresh(sharedPollDelay());
+ },delay);
+}
+function sharedPollDelay(){
+ const active=[...slots.values()].some(s=>s.dirty||s.busy||s.entry||s.saved);
+ return active||Date.now()-sharedLastChange<20000?2000:5000;
+}
+function wakeShared(){
+ sharedLastChange=Date.now();
+ clearTimeout(sharedWakeTimer);
+ sharedWakeTimer=setTimeout(()=>{if(!document.hidden)refresh().catch(()=>{});scheduleSharedRefresh(sharedPollDelay());},80);
+}
+if(sharedChannel)sharedChannel.onmessage=event=>{if(event.data?.type==='refresh')wakeShared();};
+function scheduleTruckFlush(name,delay=100){
+ const s=slot(name);clearTimeout(s.timer);s.timer=setTimeout(()=>flush(name),delay);
+}
+function restoreTruckPending(name,remote){
+ const s=slot(name);const pending=truckPending[name];if(!pending)return;
+ const decision=truckRecoveryDecision(pending,remote);
+ if(decision==='restore'||decision==='rebase'){
+  s.rev=remote.rev;s.fields={...pending.fields};s.saved=false;s.dirty=true;s.uncertain=false;
+  writeTruckPending(name,{baseRev:remote.rev,fields:{...pending.fields},conflict:false});
+  scheduleTruckFlush(name,150);
+ }else if(decision==='ack'){
+  writeTruckPending(name,null);s.uncertain=false;s.dirty=false;
+ }else{
+  writeTruckPending(name,{...pending,conflict:true});
+  s.uncertain=false;s.dirty=false;
+ }
+}
+let truckRestored=false;
 async function refresh(){
  if(polling)return;
  polling=true;
@@ -1348,30 +1465,56 @@ async function refresh(){
   for(const [name,remote] of Object.entries(result.slots)){
    const s=slot(name);
    if(name==='mix' && remote.fields.target==='') remote.fields.target='90';
-   if(!s.dirty&&!s.busy&&(remote.rev>s.rev||remote.rev===s.rev&&s.saved!==remote.saved))Object.assign(s,remote);
+   if(isTruckSlot(name)&&s.uncertain&&!s.busy){
+    Object.assign(s,remote);restoreTruckPending(name,remote);continue;
+   }
+   if(!s.dirty&&!s.busy&&(remote.rev>s.rev||remote.rev===s.rev&&s.saved!==remote.saved)){Object.assign(s,remote);sharedLastChange=Date.now();}
+  }
+  if(!truckRestored){
+   truckRestored=true;
+   for(const name of Object.keys(truckPending)){
+    if(!isTruckSlot(name))continue;
+    const remote=result.slots[name]??{rev:0,fields:{},saved:false};
+    restoreTruckPending(name,remote);
+   }
   }
   log={active:result.active,archive:result.archive??log.archive};
   emit();for(const fn of logListeners)fn(log);
-  if(![...slots.values()].some(s=>s.dirty||s.busy)&&!conflictNotice)status('');
- }catch(e){status(e.message);throw e;}
+  if(![...slots.values()].some(s=>s.dirty||s.busy))updateSharedStatus();
+ }catch(e){updateSharedStatus(e.message);throw e;}
  finally{polling=false;}
 }
 let conflictNotice=false;
 async function flush(name){
- const s=slot(name);
+ const s=slot(name);const truck=isTruckSlot(name);
  if(s.busy||!s.dirty)return;
+ if(truck&&s.uncertain){
+  await refresh().catch(()=>{});
+  if(s.uncertain){scheduleTruckFlush(name,1500);return;}
+  if(!s.dirty||s.busy)return;
+ }
  s.busy=true;s.dirty=false;
+ const sent={...s.fields};const rev=s.rev;
+ if(truck)pendingTruckFields(name,s,sent);
  try{
-  const result=await api({op:'slot',name,fields:s.fields,rev:s.rev,entry:s.entry});
-  s.rev=result.rev;s.saved=false;
+  const result=await api({op:'slot',name,fields:sent,rev,entry:s.entry});
+  s.rev=result.rev;s.saved=false;s.uncertain=false;
+  if(truck){
+   if(s.dirty)pendingTruckFields(name,s);
+   else writeTruckPending(name,null);
+  }
+  sharedLastChange=Date.now();
  }catch(e){
-  if(e.status===409){
+  if(truck){
+   s.dirty=true;s.uncertain=true;
+   updateSharedStatus('Kamionpiszkozat helyben megőrizve. A közös adatok ellenőrzése folyamatban.');
+  }else if(e.status===409){
    s.dirty=false;s.rev=-1;conflictNotice=true;
-   status('Ezt a kalkulátort közben máshol módosították. Ellenőrizd a közös mezőket, majd írd be újra a módosításodat.');
-  }else{s.dirty=true;status('Szinkronizálás függőben. Hagyd nyitva az oldalt az adatkapcsolat helyreállásáig.');}
+   updateSharedStatus('Ezt a kalkulátort közben máshol módosították. Ellenőrizd a közös mezőket, majd írd be újra a módosításodat.');
+  }else{s.dirty=true;updateSharedStatus('Szinkronizálás függőben. Hagyd nyitva az oldalt az adatkapcsolat helyreállásáig.');}
  }finally{s.busy=false;}
- if(s.rev<0)await refresh().catch(()=>{});
- if(s.dirty)setTimeout(()=>flush(name),500);
+ if(s.rev<0||s.uncertain)await refresh().catch(()=>{});
+ if(s.dirty)scheduleTruckFlush(name,truck&&s.uncertain?1500:500);
 }
 function field(name,key,initial){
  const fallback=React.useRef(initial).current;
@@ -1380,11 +1523,15 @@ function field(name,key,initial){
  return [value,next=>{
   const s=slot(name);
   if(s.rev<0)return;
+  if(isTruckSlot(name)&&truckPending[name]?.conflict){
+   updateSharedStatus('Előbb ellenőrizd a megőrzött helyi piszkozatot.');return;
+  }
   conflictNotice=false;
   const v=typeof next==='function'?next(snapshot()):next;
   s.fields={...s.fields,[key]:v};s.saved=false;s.dirty=true;
-  clearTimeout(s.timer);
-  s.timer=setTimeout(()=>flush(name),100);
+  if(isTruckSlot(name))pendingTruckFields(name,s);
+  sharedLastChange=Date.now();
+  scheduleTruckFlush(name,100);
   emit();
  }];
 }
@@ -1397,13 +1544,16 @@ async function startShared(mount){
  if(!kallToken)await kallLogin();
  try{await refresh();mount();}
  catch{setTimeout(()=>startShared(mount),3000);return;}
- setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},2000);
- window.addEventListener('focus',()=>refresh().catch(()=>{}));
+ scheduleSharedRefresh(sharedPollDelay());
+ window.addEventListener('focus',wakeShared);
+ window.addEventListener('online',()=>{
+  wakeShared();for(const [name,s] of slots)if(s.dirty)scheduleTruckFlush(name,100);
+ });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeShared();});
 }
 window.addEventListener('beforeunload',e=>{
- if([...slots.values()].some(s=>s.dirty||s.busy)){e.preventDefault();e.returnValue='';}
+ if(truckStorageFailed||[...slots.entries()].some(([name,s])=>!isTruckSlot(name)&&(s.dirty||s.busy))){e.preventDefault();e.returnValue='';}
 });
-
 function moveFieldFocus(event, selector) {
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -1861,12 +2011,20 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     react_1.useEffect(()=>{
         if(!visible)return;
         const sync=()=>syncNow.current?.();
+        let cloudRev=slot(WATER_CLOUD_SLOT).rev;
+        const onShared=()=>{
+            const rev=slot(WATER_CLOUD_SLOT).rev;
+            if(rev!==cloudRev){cloudRev=rev;sync();}
+        };
+        const unsubscribe=subscribe(onShared);
         sync();
-        const timer=setInterval(sync,2000);
+        const timer=setInterval(()=>{
+            if(Object.keys(outbox.current).length||Object.keys(readWaterLocal(WATER_PERMANENT_KEY)).length||cloudState==='offline')sync();
+        },2000);
         window.addEventListener('focus',sync);
         window.addEventListener('online',sync);
-        return ()=>{clearInterval(timer);window.removeEventListener('focus',sync);window.removeEventListener('online',sync);};
-    },[visible,active.key,sheet,ready,busy]);
+        return ()=>{unsubscribe();clearInterval(timer);window.removeEventListener('focus',sync);window.removeEventListener('online',sync);};
+    },[visible,active.key,sheet,ready,busy,cloudState]);
     const [copyNotice,setCopyNotice] = react_1.useState('');
     const copyDialog = react_1.useRef(null);
     const duplexKeys = ['Ioncserélő · F171/Regenerálás (m³)','Ioncserélő · F172/Regenerálás (m³)'];
