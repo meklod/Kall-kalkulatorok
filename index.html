@@ -1238,7 +1238,7 @@ async function downloadCalculator(){
 }
 let kallToken='';
 try{sessionStorage.removeItem('kall-auth-v1');}catch{}
-function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}try{if(Object.keys(readWaterSession('kall-water-drafts-v1')).length && !window.confirm('A nem véglegesített vízüzemi piszkozatok kijelentkezéskor törlődnek. Folytatod?'))return;sessionStorage.removeItem('kall-water-drafts-v1');sessionStorage.removeItem('kall-water-selection-v1');sessionStorage.removeItem('kall-water-active-v1');}catch{}kallToken='';location.reload();}
+function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}try{if(Object.keys(JSON.parse(sessionStorage.getItem('kall-water-drafts-v1')||'{}')||{}).length && !window.confirm('A nem véglegesített vízüzemi piszkozatok kijelentkezéskor törlődnek. Folytatod?'))return;sessionStorage.removeItem('kall-water-drafts-v1');sessionStorage.removeItem('kall-water-selection-v1');sessionStorage.removeItem('kall-water-active-v1');}catch{}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.className='kall-login-screen';
@@ -1796,7 +1796,7 @@ function WaterMeasurements({globalResetKey,visible,isDark}) {
             refreshList();
             setMessage(changingDefaults?'Mérőlap és közös alapértékek elmentve.':'Mérőlap elmentve.');
         } catch(e) {
-            setMessage(e.status===409?'Közben másik gépen mentettek. Másold ki a saját értékeidet, majd frissítsd az oldalt.':'A mentés sikertelen. Próbáld újra.');
+            setMessage(e.status===409?'Közben másik gépen mentettek. A helyi piszkozat megmaradt. Másold ki a saját értékeidet, majd töltsd be a közös mentést a listából, és egyeztesd az adatokat.':'A mentés sikertelen. Próbáld újra.');
         } finally {setBusy(false);}
     }
     async function loadSharedSheet(target) {
