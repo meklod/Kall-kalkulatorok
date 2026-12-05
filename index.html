@@ -5771,8 +5771,7 @@ body.kall-keyboard-active {padding-bottom:env(safe-area-inset-bottom)!important;
   function isEditable(el){return !!(el&&el.matches&&el.matches(editable));}
   function sync(){
    var vp=window.visualViewport;
-   var keyboardReduced=vp && Math.max(window.innerHeight,document.documentElement.clientHeight)-vp.height>100;
-   var active=(!vp && isEditable(document.activeElement)) || (!!keyboardReduced && (isEditable(document.activeElement) || document.documentElement.classList.contains('kall-keyboard-active')));
+   var active=isEditable(document.activeElement) && (!vp || window.innerHeight-vp.height>100);
    document.documentElement.classList.toggle('kall-keyboard-active',active);
    document.body.classList.toggle('kall-keyboard-active',active);
   }
@@ -6353,57 +6352,4 @@ dialog.denat-recipe-sheet{position:fixed;inset:auto;margin:0;padding:0;max-width
   }
 }
 </style>
-<style id="kall-ios-nav-viewport-anchor-v2">
-/* Keep the portrait iOS navigation on its own compositing layer. */
-@media (orientation:portrait) and (pointer:coarse) and (max-width:767px) {
-  @supports (-webkit-touch-callout:none) {
-    html,body {overflow-x:clip!important}
-    #kall-mobile-tabs {
-      position:fixed!important;top:auto!important;bottom:0!important;
-      -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-      transform:translate3d(0,var(--kall-nav-shift,0px),0);
-      -webkit-backface-visibility:hidden;backface-visibility:hidden;
-    }
-  }
-}
-</style>
-<script id="kall-ios-nav-viewport-anchor-script-v2">
-(function(){
-  var vp=window.visualViewport;
-  if(!vp||!window.CSS||!CSS.supports('-webkit-touch-callout','none'))return;
-  var portrait=window.matchMedia('(orientation:portrait) and (pointer:coarse) and (max-width:767px)');
-  var frame=0,shift=0;
-  function align(){
-    frame=0;
-    var bar=document.getElementById('kall-mobile-tabs');
-    if(!bar)return;
-    if(!portrait.matches||getComputedStyle(bar).display==='none'){
-      bar.style.removeProperty('--kall-nav-shift');shift=0;return;
-    }
-    // Both DOM rects and visualViewport offsets are in layout-viewport coordinates.
-    var baseBottom=bar.getBoundingClientRect().bottom-shift;
-    var visibleBottom=vp.offsetTop+vp.height;
-    var next=Math.round((visibleBottom-baseBottom)*100)/100;
-    if(!Number.isFinite(next))return;
-    if(Math.abs(next-shift)<0.5)return;
-    shift=next;
-    bar.style.setProperty('--kall-nav-shift',shift+'px');
-  }
-  function schedule(){if(!frame)frame=requestAnimationFrame(align);}
-  vp.addEventListener('resize',schedule,{passive:true});
-  vp.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('resize',schedule,{passive:true});
-  window.addEventListener('pageshow',schedule);
-  window.addEventListener('orientationchange',schedule);
-  document.addEventListener('focusin',schedule,true);
-  document.addEventListener('focusout',schedule,true);
-  document.addEventListener('touchend',schedule,{passive:true});
-  document.addEventListener('DOMContentLoaded',schedule);
-  if(portrait.addEventListener)portrait.addEventListener('change',schedule);
-  if(document.readyState!=='loading')schedule();
-  // Keyboard class changes can happen after the final viewport event.
-  new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
-})();
-</script>
 </body></html>
