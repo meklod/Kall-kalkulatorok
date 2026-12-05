@@ -1244,6 +1244,78 @@ async function downloadCalculator(){
 let kallToken='';
 const OFFLINE_GRANT_KEY='kall-offline-grant-v1',OFFLINE_CACHE_KEY='kall-offline-cache-v1';
 let offlineKey=null,offlineUntil=0,offlineCache={},offlineCacheWrite=Promise.resolve();
+const OFFLINE_WATER_FINAL_KEY='kall-offline-water-finals-v1';
+let offlineFinals=offlineStored(OFFLINE_WATER_FINAL_KEY)||{};
+let offlineFinalsVersion=0,offlineFinalsRunning=false,lastWaterCloudSnapshot=null;
+function persistOfflineFinals(next){
+ try{
+  localStorage.setItem(OFFLINE_WATER_FINAL_KEY,JSON.stringify(next));
+  offlineFinals=next;offlineFinalsVersion++;emitIndicator();return true;
+ }catch{return false;}
+}
+function offlineFinalState(){
+ const entries=Object.values(offlineFinals);
+ return entries.some(x=>x.status==='conflict')?'conflict':entries.some(x=>x.status==='pending')?'pending':null;
+}
+function enqueueOfflineWater(target,baseRev,fields,epoch){
+ if(offlineFinals[target]||!Number.isSafeInteger(baseRev)||baseRev<0)return false;
+ const cloud=lastWaterCloudSnapshot??offlineCache['read:water-draft-shared-v1'];
+ const baseline=cloud?.fields?.epoch===epoch?cloud.fields.sheets?.[target]??null:null;
+ return persistOfflineFinals({...offlineFinals,[target]:{status:'pending',baseRev,fields,epoch,baseline,queuedAt:new Date().toISOString()}});
+}
+function sameOfflineWater(a,b){return !!a&&!!b&&sameTruckFields(a,b);}
+function offlineFinalDecision(job,final,cloud,target){
+ if(final.rev!==job.baseRev){
+  return !final.deleted&&sameOfflineWater(final.fields,job.fields)?'ack':'conflict';
+ }
+ const current=cloud?.fields?.epoch===job.epoch?cloud.fields.sheets?.[target]??null:null;
+ // If the original shift has expired, a different epoch is not an edit of this old draft.
+ if(current&&!sameOfflineWater(current.fields,job.baseline?.fields)&&!sameOfflineWater(current.fields,job.fields))return 'conflict';
+ if(current&&job.baseline&&current.baseRev!==job.baseline.baseRev)return 'conflict';
+ return 'write';
+}
+async function replayOfflineWaterFinals(){
+ if(offlineFinalsRunning||navigator.onLine===false||!kallToken)return;
+ offlineFinalsRunning=true;
+ try{
+  for(const [target,job] of Object.entries(offlineFinals)){
+   if(job.status!=='pending')continue;
+   const final=await api({op:'waterRead',name:'water:'+target},{onlineOnly:true});
+   const cloud=await api({op:'waterRead',name:'water-draft-shared-v1'},{onlineOnly:true});
+   if(offlineFinals[target]!==job)continue;
+   const decision=offlineFinalDecision(job,final,cloud,target);
+   if(decision==='conflict'){
+    if(!persistOfflineFinals({...offlineFinals,[target]:{...job,status:'conflict'}}))break;
+    continue;
+   }
+   let rev=final.rev;
+   if(decision==='write'){
+    try{const result=await api({op:'slot',name:'water:'+target,rev:job.baseRev,fields:job.fields},{onlineOnly:true});rev=result.rev;}
+    catch(e){if(e.status===409){if(!persistOfflineFinals({...offlineFinals,[target]:{...job,status:'conflict'}}))break;continue;}throw e;}
+   }
+   // The final record was confirmed on the server. Keep an acknowledgment until the water UI has removed its old draft.
+   if(!persistOfflineFinals({...offlineFinals,[target]:{...job,status:'done',rev}}))break;
+  }
+ }catch{}finally{offlineFinalsRunning=false;}
+}
+function showOfflineWaterFinals(){
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='max-width:min(460px,calc(100vw - 24px));max-height:85dvh;margin:auto;border:0;border-radius:20px;padding:20px;background:#252630;color:#f5f5f7;overflow:auto;box-shadow:0 12px 48px #0005';
+ const heading=document.createElement('h3');heading.textContent='Offline vízüzemi mentések';heading.style.cssText='font-size:18px;font-weight:700;margin-bottom:12px';dialog.append(heading);
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='padding:9px 12px;margin:6px 6px 6px 0;border-radius:9px;background:#3659b5;color:white;font-size:13px';b.onclick=fn;return b;};
+ const entries=Object.entries(offlineFinals).filter(([_,v])=>v.status!=='done');
+ if(!entries.length){const p=document.createElement('p');p.textContent='Nincs függőben lévő offline mérőlap.';dialog.append(p);}
+ for(const [target,job] of entries){
+  const item=document.createElement('section');item.style.cssText='padding:12px 0;border-bottom:1px solid #ffffff22';
+  const p=document.createElement('p');p.textContent=target+' · '+(job.status==='conflict'?'Adatütközés – a helyi mentés megmaradt':'Szinkronizálásra vár');item.append(p);
+  item.append(button('JSON letöltése',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({target,...job},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='KALL-vizuzem-'+target.replace('/','-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}));
+  if(job.status==='conflict')item.append(button('Elvetés',()=>{if(window.confirm('Biztosan elveted ezt a függő offline mentést? Előbb töltsd le, ha meg akarod őrizni.')){const next={...offlineFinals};delete next[target];if(persistOfflineFinals(next))dialog.close();}}));
+  dialog.append(item);
+ }
+ dialog.append(button('Újrapróbálás',()=>replayOfflineWaterFinals()),button('Bezárás',()=>dialog.close()));
+ document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});window.KallModal.open(dialog);
+}
+
 const offlineEncoder=new TextEncoder(),offlineDecoder=new TextDecoder();
 function offlineB64(bytes){return btoa(Array.from(new Uint8Array(bytes),b=>String.fromCharCode(b)).join(''));}
 function offlineUnb64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
@@ -1383,6 +1455,7 @@ async function api(body,options={}){
   const error=new Error(response.status===409?'Másik eszközön módosították.':'A közös tárhely jelenleg nem érhető el.');error.status=response.status;throw error;
  }
  const result=await response.json();
+ if(body?.op==='waterRead'&&body.name==='water-draft-shared-v1')lastWaterCloudSnapshot=result;
  rememberOfflineRead(body,result);
  if(body&&['slot','waterDelete','save','delete','clear','import'].includes(body.op))notifySharedWrite();
  return result;
@@ -1517,7 +1590,9 @@ function showTruckRecovery(){
 function syncIndicatorValue(scope){
  if(scope==='water'){
   if(waterIndicatorState==='error'||waterIndicatorState==='conflict')return waterIndicatorState;
+  if(offlineFinalState()==='conflict')return 'conflict';
   if(sharedIndicatorConnection==='offline'||navigator.onLine===false)return 'offline';
+  if(offlineFinalState()==='pending')return 'pending';
   return waterIndicatorState;
  }
  if(scope==='truck'&&truckStorageFailed)return 'error';
@@ -1641,6 +1716,7 @@ async function refresh(){
   log={active:result.active,archive:result.archive??log.archive};
   sharedIndicatorConnection='synced';
   emit();for(const fn of logListeners)fn(log);
+  if(offlineFinalState()==='pending')replayOfflineWaterFinals();
   if(![...slots.values()].some(s=>s.dirty||s.busy))updateSharedStatus();
  }catch(e){sharedIndicatorConnection='offline';updateSharedStatus(e.message);throw e;}
  finally{polling=false;emitIndicator();}
@@ -1970,6 +2046,8 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const pendingDrafts=react_1.useRef(null);
     if(pendingDrafts.current===null)pendingDrafts.current=readShiftDrafts(active);
     const [draftStorageError,setDraftStorageError]=react_1.useState(false);
+    react_1.useSyncExternalStore(subscribeIndicator,()=>offlineFinalsVersion);
+    const queuedFinal=offlineFinals[sheet];
     const [permanent,setPermanent]=react_1.useState(()=>readWaterLocal(WATER_PERMANENT_KEY));
     const [permanentStorageError,setPermanentStorageError]=react_1.useState(false);
     const outbox=react_1.useRef(null);
@@ -2043,7 +2121,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         if(Number.isSafeInteger(baseRev))queueCloud(target,{baseRev,clear:true});
     }
     function editDraft(update) {
-        if(waterActiveShift().key!==active.key)return;
+        if(waterActiveShift().key!==active.key||offlineFinals[sheet])return;
         const fields=update(pendingDrafts.current[sheet]?.fields ?? drafts[sheet] ?? {});
         persistDraft(sheet,fields,revisions[sheet],defaultEdits.current[sheet]);
         setDrafts(old=>({...old,[sheet]:fields}));
@@ -2098,6 +2176,19 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         if(cloudRunning.current||!cloudMounted.current||waterActiveShift().key!==active.key)return;
         cloudRunning.current=true;
         try{
+            await replayOfflineWaterFinals();
+            if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
+            // Do not re-send a draft after its offline final record has been acknowledged.
+            for(const [target,job] of Object.entries(offlineFinals)){
+                if(job.status!=='done')continue;
+                const nextPending={...pendingDrafts.current};delete nextPending[target];storePending(nextPending);
+                const nextOutbox={...outbox.current};delete nextOutbox[target];writeOutbox(nextOutbox);
+                delete defaultEdits.current[target];
+                setDrafts(old=>({...old,[target]:job.fields}));
+                setRevisions(old=>({...old,[target]:job.rev}));
+                setFinalizedSheets(old=>({...old,[target]:true}));
+                const remaining={...offlineFinals};delete remaining[target];persistOfflineFinals(remaining);
+            }
             await syncPermanentDefaults();
             let remote=await api({op:'waterRead',name:WATER_CLOUD_SLOT},{onlineOnly:true});
             if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
@@ -2107,6 +2198,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 const processed={};
                 let conflict=false;
                 for(const [target,op] of Object.entries(ops)){
+                    if(offlineFinals[target])continue;
                     const final=await api({op:'waterRead',name:'water:'+target},{onlineOnly:true});
                     if(!cloudMounted.current||waterActiveShift().key!==active.key)return;
                     const prior=sheets[target];
@@ -2142,7 +2234,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 if(Object.keys(processed).length)writeOutbox(remaining);
                 const remoteSheets=cloudWaterSheets(remote,active.key);
                 const view=viewRef.current;
-                if(view?.ready&&!view.busy&&!remaining[view.sheet]){
+                if(view?.ready&&!view.busy&&!remaining[view.sheet]&&!offlineFinals[view.sheet]){
                     const target=view.sheet;
                     const entry=remoteSheets[target];
                     const local=pendingDrafts.current[target];
@@ -2191,7 +2283,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         const unsubscribe=subscribe(onShared);
         sync();
         const timer=setInterval(()=>{
-            if(Object.keys(outbox.current).length||Object.keys(readWaterLocal(WATER_PERMANENT_KEY)).length||cloudState==='offline'||slot(WATER_CLOUD_SLOT).rev>cloudSeenRev.current)sync();
+            if(Object.keys(outbox.current).length||Object.keys(readWaterLocal(WATER_PERMANENT_KEY)).length||Object.values(offlineFinals).some(x=>x.status==='pending'||x.status==='done')||cloudState==='offline'||slot(WATER_CLOUD_SLOT).rev>cloudSeenRev.current)sync();
         },2000);
         window.addEventListener('focus',sync);
         window.addEventListener('online',sync);
@@ -2236,13 +2328,13 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         ? permanent.triplexRegeneration ?? commonDefaults.triplexRegeneration ?? sharedValue('triplexRegeneration',triplexKeys,'150')
         : sharedValue('triplexRegeneration',triplexKeys,String(permanent.triplexRegeneration??commonDefaults.triplexRegeneration??'150')));
     function setBackwash(value) {
-        if(waterActiveShift().key!==active.key)return;
+        if(waterActiveShift().key!==active.key||offlineFinals[sheet])return;
         markDefault('backwash');
         setPermanentValue('backwash',value);
         editDraft(old=>({...old,backwash:value}));
     }
     function setCommonRegeneration(key,keys,value) {
-        if(waterActiveShift().key!==active.key)return;
+        if(waterActiveShift().key!==active.key||offlineFinals[sheet])return;
         if(key==='triplexRegeneration'){markDefault(key);setPermanentValue(key,value);}
         editDraft(old=>({...old,[key]:value,...Object.fromEntries(keys.map(k=>[k,value]))}));
     }
@@ -2325,9 +2417,10 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 }
             }
             const hasDraft=!!(pending && pending.fields && typeof pending.fields==='object' && Number.isSafeInteger(pending.rev));
-            let fields=hasDraft?{...pending.fields}:storedWaterFields(result,day);
+            const queued=offlineFinals[sheet];
+            let fields=queued?{...queued.fields}:hasDraft?{...pending.fields}:storedWaterFields(result,day);
             if(hasDraft) defaultEdits.current[sheet]={...pending.defaults};
-            if(importing && !hasDraft){
+            if(importing && !hasDraft && !queued){
                 fields.pressureRO=waterPhoto.ro;
                 const keys={...columnKeys,sav:'Feltöltés/SAV',lug:'Feltöltés/LÚG'};
                 for(const [column,value] of Object.entries(waterPhoto.cells)){
@@ -2338,13 +2431,13 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                     else if (Object.hasOwn(waterPhoto.cells,input.column)) delete fields[input.rawKey];
                 }
             }
-            if(importing && !hasDraft && persistDraft(sheet,fields,result.rev,{})){
+            if(importing && !hasDraft && !queued && persistDraft(sheet,fields,result.rev,{})){
                 // The durable draft now owns the import. Do not replay an old photo URL after expiration.
                 if(location.hash.startsWith('#vizuzem='))history.replaceState(null,'',location.pathname+location.search);
             }
             setDrafts(old=>({...old,[sheet]:fields}));
-            setFinalizedSheets(old=>({...old,[sheet]:!!(result.rev && !result.deleted && !hasDraft && !importing)}));
-            setRevisions(old=>({...old,[sheet]:hasDraft?pending.rev:result.rev}));
+            setFinalizedSheets(old=>({...old,[sheet]:!!(queued||(result.rev && !result.deleted && !hasDraft && !importing))}));
+            setRevisions(old=>({...old,[sheet]:queued?(queued.rev??queued.baseRev):hasDraft?pending.rev:result.rev}));
             if(hasDraft && importing) {
                 dismissPhoto();
                 setMessage('A korábbi helyi piszkozat megmaradt. Új fotóhoz előbb válaszd az Alaphelyzetet.');
@@ -2361,16 +2454,25 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const columnKeys = {};
     async function save() {
         if(waterActiveShift().key!==active.key){setMessage('Műszakváltás történt. Nyisd meg az aktuális mérőlapot.');return;}
-        if(outbox.current[sheet]){setMessage('A piszkozat még szinkronizálódik. A szinkron befejezése után nyomd meg újra a Mentés gombot.');syncNow.current?.();return;}
+        if(offlineFinals[sheet]){setMessage('Ez a mérőlap már az offline mentési sorban van.');return;}
         const error = settingsError();
         if (error) {setMessage(error);return;}
         if (day && hardnessInputs.some(input=>values[input.rawKey]?.trim() && !values[input.key])) {
             setMessage('Ellenőrizd a beírt EDTA-fogyást.');
             return;
         }
+        if(navigator.onLine===false||sharedIndicatorConnection==='offline'||cloudState==='offline'){
+            const fields={...values,backwash:backwashValue,duplexRegeneration:duplexRegenerationValue,triplexRegeneration:triplexRegenerationValue};
+            if(!enqueueOfflineWater(sheet,revisions[sheet],fields,active.key)){setMessage('A helyi végleges mentés nem sikerült. Másold ki az adatokat, ne zárd be az oldalt.');return;}
+            setDrafts(old=>({...old,[sheet]:fields}));
+            setFinalizedSheets(old=>({...old,[sheet]:true}));
+            setMessage('Offline mérőlap elmentve helyben. Műszakváltáskor is megmarad, online kapcsolatnál automatikusan szinkronizálódik.');
+            return;
+        }
+        if(outbox.current[sheet]){setMessage('A piszkozat még szinkronizálódik. A szinkron befejezése után nyomd meg újra a Mentés gombot.');syncNow.current?.();return;}
         setBusy(true);
         try {
-            const remoteDraft=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+            const remoteDraft=await api({op:'waterRead',name:WATER_CLOUD_SLOT},{onlineOnly:true});
             const entry=cloudWaterSheets(remoteDraft,active.key)[sheet];
             const local=pendingDrafts.current[sheet];
             const validEntry=entry?.baseRev===revisions[sheet]?entry:undefined;
@@ -2415,6 +2517,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     }
     async function loadSharedSheet(target) {
         if (!target) return;
+        if(offlineFinals[target]){setMessage('Ehhez a mérőlaphoz függő offline mentés tartozik.');showOfflineWaterFinals();return;}
         if(pendingDrafts.current[target] && !window.confirm('Ehhez a mérőlaphoz nem véglegesített helyi piszkozat tartozik. Eldobod, és a közös mentést töltöd be?')) return;
         const generation=resetGeneration.current;
         const [targetDate,targetShift]=target.split('/');
@@ -2463,6 +2566,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         setMessage('');
     }
     async function deleteSheet() {
+        if(offlineFinals[sheet]){showOfflineWaterFinals();return;}
         const label=date+' · '+(day?'Nappal':'Éjszaka');
         if (!window.confirm((session?'Törlöd ezt a közös mentést minden eszközről? ':'Törlöd ezt a helyi mentést? ')+label)) return;
         setBusy('delete');
@@ -2489,6 +2593,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         }
     }
     function clearForm() {
+        if(offlineFinals[sheet]){showOfflineWaterFinals();return;}
         delete defaultEdits.current[sheet];
         forgetDraft(sheet);
         setFinalizedSheets(old=>({...old,[sheet]:false}));
@@ -2685,7 +2790,8 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                     }))),document.body),
         draftStorageError && h('p',{className:'water-note',role:'alert'},'A helyi piszkozat nem tárolható. Frissítés előtt mentsd a mérőlapot.'),
         h('div',{className:'water-controls water-actions'},
-            h('button',{type:'button',disabled:!ready||busy,onClick:save},busy===true?'Mentés…':'Mentés'),
+            h('button',{type:'button',disabled:!ready||busy||!!queuedFinal,onClick:save},queuedFinal?'Offline mentés':busy===true?'Mentés…':'Mentés'),
+            offlineFinalState() && h('button',{type:'button',onClick:showOfflineWaterFinals},'Offline mentések ('+Object.values(offlineFinals).filter(x=>x.status!=='done').length+')'),
             openedDate && h('button',{type:'button',disabled:busy,onClick:()=>openToday(shift)},'Mai mérőlap'),
             savedSheets.includes(sheet) && h('button',{type:'button',disabled:!ready||busy,onClick:deleteSheet},'Mentés törlése'),
             listError && h('button',{type:'button',onClick:refreshList},'Lista frissítése'),
@@ -2709,7 +2815,9 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         infoOpen && visible && h('dialog',{ref:infoDialog,className:'water-info-dialog','aria-labelledby':'water-info-title',onCancel:e=>{e.preventDefault();setInfoOpen(false);}},
             h('h2',{id:'water-info-title'},'Vízüzem – Információ'),
             h('div',{className:'water-info-content'},
-        h('p',{className:'water-note'},'Piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig.'),
+        h('p',{className:'water-note'},'Piszkozat – kijelentkezés és bezárás után is megmarad az aktuális műszak végéig. Offline a Mentés gomb külön helyi véglegesítési sorba helyezi a mérőlapot, amely a műszakváltást is túléli.'),
+        h('p',{className:'water-note'},'Offline hozzáférés: előzőleg online bejelentkezés és a megbízható eszköz jelölőnégyzet szükséges. A hozzáférés 24 óráig érvényes.'),
+        h('button',{type:'button',onClick:showOfflineWaterFinals},'Offline mentések megtekintése'),
         h('p',{className:'water-note'},'Szinkron állapota: ',h(SyncIndicator,{scope:'water'})),
         h('p',{className:'water-note'},cloudState==='synced'?'Piszkozat szinkronizálva a Supabase-szel.':cloudState==='conflict'?'Piszkozatütközés – a helyi értékek megmaradtak. Ellenőrizd a közös mentést.':cloudState==='offline'?'Szinkron függőben – helyben tárolva, kapcsolat esetén újrapróbáljuk.':'Piszkozat szinkronizálása…'),
         h('p',{className:'water-note'},'Aktuális műszak: '+active.date+' · '+(active.shift==='day'?'06:00–18:00':'18:00–06:00')+' · Piszkozat törlése a műszak végén.'),
@@ -5188,7 +5296,7 @@ function TruckLoadingCalc({ globalResetKey, isDark }) {
                             react_1.default.createElement("p",null,'A fotókon nyomtatott táblázati sorok elsőbbséget élveznek; a nem táblázati literértékek számított becslések. A Bitrex kamiononként egyszer számít.'),
                             react_1.default.createElement("h3",null,"Szinkronizálás"),
                             react_1.default.createElement("p",null,"Szinkron állapota: ",react_1.default.createElement(SyncIndicator,{scope:"truck"})),
-                            react_1.default.createElement("p",null,"A beírt kamionadatok automatikusan szinkronizálódnak a közös tárhellyel. A még nem szinkronizált értékek helyben megmaradnak oldalfrissítés, kijelentkezés és bezárás után is. Adatütközésnél ellenőrizd a megőrzött piszkozatot."),
+                            react_1.default.createElement("p",null,"A beírt kamionadatok automatikusan szinkronizálódnak a közös tárhellyel. A még nem szinkronizált értékek helyben megmaradnak oldalfrissítés, kijelentkezés és bezárás után is. Adatütközésnél ellenőrizd a megőrzött piszkozatot. Offline az alkalmazás korábban hitelesített eszközön 24 órán át megnyitható. A kamion automatikus véglegesítése internetkapcsolatot igényel."),
                             react_1.default.createElement("h3",null,"Mentés és ellenőrzés"),
                             react_1.default.createElement("p",null,"A műszaknapló és az archívum minden gépen közös. A töltési eredmények üzemi ellenőrzést igényelnek."),
                             react_1.default.createElement("button",{type:"button",className:"kall-truck-help-close",onClick:close},"Bezárás"))
