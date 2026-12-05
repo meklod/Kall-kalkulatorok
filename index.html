@@ -1238,7 +1238,7 @@ async function downloadCalculator(){
 }
 let kallToken='';
 try{sessionStorage.removeItem('kall-auth-v1');}catch{}
-function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}try{if(Object.keys(JSON.parse(sessionStorage.getItem('kall-water-drafts-v1')||'{}')||{}).length && !window.confirm('A nem véglegesített vízüzemi piszkozatok kijelentkezéskor törlődnek. Folytatod?'))return;sessionStorage.removeItem('kall-water-drafts-v1');sessionStorage.removeItem('kall-water-selection-v1');sessionStorage.removeItem('kall-water-active-v1');}catch{}kallToken='';location.reload();}
+function kallLogout(){if([...slots.values()].some(s=>s.dirty||s.busy)){window.alert('A mentés még folyamatban van. Próbáld újra, ha befejeződött.');return;}kallToken='';location.reload();}
 function kallLogin(){
  return new Promise(resolve=>{
  const panel=document.createElement('div');panel.className='kall-login-screen';
