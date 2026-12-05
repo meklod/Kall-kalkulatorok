@@ -1727,7 +1727,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         setDrafts(old=>({...old,[sheet]:fields}));
     }
     function setPermanentValue(key,value) {
-        const next={...permanent,...readWaterLocal(WATER_PERMANENT_KEY),[key]:value};
+        const next={...readWaterLocal(WATER_PERMANENT_KEY),[key]:value};
         setPermanent(next);
         setPermanentStorageError(!writeWaterLocal(WATER_PERMANENT_KEY,next));
         setCloudState('pending');
@@ -2031,6 +2031,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
     const columnKeys = {};
     async function save() {
         if(waterActiveShift().key!==active.key){setMessage('Műszakváltás történt. Nyisd meg az aktuális mérőlapot.');return;}
+        if(outbox.current[sheet]){setMessage('A piszkozat még szinkronizálódik. A szinkron befejezése után nyomd meg újra a Mentés gombot.');syncNow.current?.();return;}
         const error = settingsError();
         if (error) {setMessage(error);return;}
         if (day && hardnessInputs.some(input=>values[input.rawKey]?.trim() && !values[input.key])) {
@@ -2039,6 +2040,15 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         }
         setBusy(true);
         try {
+            const remoteDraft=await api({op:'waterRead',name:WATER_CLOUD_SLOT});
+            const entry=cloudWaterSheets(remoteDraft,active.key)[sheet];
+            const local=pendingDrafts.current[sheet];
+            const validEntry=entry?.baseRev===revisions[sheet]?entry:undefined;
+            if((!!validEntry!==!!local)||(validEntry&&Object.keys(waterDraftDelta(waterFields(validEntry.fields,day),local.fields)).length)){
+                setMessage('A piszkozat másik eszközön megváltozott. Szinkronizálás után ellenőrizd az adatokat, majd ments újra.');
+                return;
+            }
+            if(waterActiveShift().key!==active.key){setMessage('Műszakváltás történt.');return;}
             const fields={...values,backwash:backwashValue,duplexRegeneration:duplexRegenerationValue,triplexRegeneration:triplexRegenerationValue};
             const patch=Object.fromEntries(['backwash','triplexRegeneration'].filter(key=>defaultEdits.current[sheet]?.[key] || (usePermanent && permanent[key]!==undefined && String(permanent[key]).trim()===fields[key])).map(key=>[key,fields[key]]));
             const changingDefaults=Object.keys(patch).length>0;
@@ -2061,7 +2071,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
                 return;
             }
             delete defaultEdits.current[sheet];
-            forgetDraft(sheet,result.rev);
+            forgetDraft(sheet,revisions[sheet]);
             setFinalizedSheets(old=>({...old,[sheet]:true}));
             if(importing){
                 setPhotoSaved(true);
@@ -2129,7 +2139,7 @@ function WaterMeasurementsForm({globalResetKey,visible,isDark,active}) {
         try {
             const result=await api({op:'waterDelete',name:'water:'+sheet,rev:revisions[sheet]});
             delete defaultEdits.current[sheet];
-            forgetDraft(sheet,result.rev);
+            forgetDraft(sheet,revisions[sheet]);
             setFinalizedSheets(old=>({...old,[sheet]:false}));
             setDrafts(old=>({...old,[sheet]:{}}));
             setRevisions(old=>({...old,[sheet]:result.rev}));
